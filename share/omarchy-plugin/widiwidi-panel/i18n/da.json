@@ -2,8 +2,8 @@
   "tooltip": "Widiwidi",
   "phase.recording": "Optager",
   "phase.idle": "Ledig",
-  "language": "Sprog",
-  "microphone": "Mikrofon",
+  "language": "Sprog: %1",
+  "microphone": "Mikrofon: %1",
   "last": "Seneste linje",
   "settings": "Indstillinger",
   "empty": "Ingen diktering endnu"

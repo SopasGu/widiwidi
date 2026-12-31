@@ -87,30 +87,36 @@ BarWidget {
     Column {
       id: column
       width: parent.width
-      spacing: Style.space(6)
+      spacing: Style.space(4)
 
       PlainText {
         width: parent.width
         font.bold: true
-        font.pixelSize: Style.font.subtitle
+        wrapMode: Text.NoWrap
+        elide: Text.ElideRight
         text: root.phase === "recording" ? strings.t("phase.recording") : strings.t("phase.idle")
       }
       PlainText {
         width: parent.width
-        text: root.lastLine.length ? root.lastLine : strings.t("empty")
+        visible: text.length > 0
+        text: root.lastLine
       }
       PlainText {
         width: parent.width
-        text: strings.t("language") + ": " + root.languageName
+        wrapMode: Text.NoWrap
+        elide: Text.ElideRight
+        text: strings.t("language").arg(root.languageName)
       }
       PlainText {
         width: parent.width
-        text: strings.t("microphone") + ": " + root.microphoneName
+        wrapMode: Text.NoWrap
+        elide: Text.ElideRight
+        text: strings.t("microphone").arg(root.microphoneName)
       }
       Button {
         text: strings.t("settings")
         onClicked: {
-          root.popupOpen = false
+          root.close()
           if (root.bar) root.bar.run("widiwidi settings")
         }
       }

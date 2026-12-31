@@ -12,6 +12,7 @@ ApplicationWindow {
     visible: true
     title: "Widiwidi"
     color: theme.background
+    font.pixelSize: 14
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -52,37 +53,118 @@ ApplicationWindow {
         RowLayout {
             anchors.fill: parent
             anchors.margins: 20
-            spacing: 20
+            spacing: 24
 
             ColumnLayout {
                 Layout.preferredWidth: 200
                 Layout.fillHeight: true
-                spacing: 8
+                spacing: 4
 
-                Label {
-                    text: "Widiwidi"
-                    font.pixelSize: 22
-                    font.bold: true
-                    color: theme.foreground
-                }
-                Label {
-                    objectName: "readiness"
-                    text: !backend.connected ? qsTr("The dictation service is not running")
-                                             : backend.ready ? qsTr("Ready") : qsTr("Starting")
-                    color: theme.foreground
-                    wrapMode: Text.WordWrap
+                Row {
                     Layout.fillWidth: true
-                }
-                Label {
-                    objectName: "phase"
-                    text: backend.phase === "recording" ? qsTr("Recording") : qsTr("Idle")
-                    color: theme.foreground
+                    Layout.preferredHeight: 36
+                    Layout.bottomMargin: 12
+                    spacing: 12
+
+                    Image {
+                        width: 36
+                        height: 36
+                        source: "qrc:/widiwidi.svg"
+                        sourceSize.width: 36
+                        sourceSize.height: 36
+                        fillMode: Image.PreserveAspectFit
+                        cache: true
+                        asynchronous: false
+                        mipmap: false
+                    }
+
+                    Label {
+                        height: 36
+                        text: "Widiwidi"
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                        color: theme.foreground
+                        verticalAlignment: Text.AlignVCenter
+                    }
                 }
 
-                AccentButton { objectName: "navLanguage"; text: qsTr("Language"); highlighted: pages.currentIndex === 0; onClicked: win.showPage(0) }
-                AccentButton { objectName: "navMicrophone"; text: qsTr("Microphone"); highlighted: pages.currentIndex === 1; onClicked: win.showPage(1) }
-                AccentButton { objectName: "navVocabulary"; text: qsTr("Vocabulary"); highlighted: pages.currentIndex === 2; onClicked: win.showPage(2) }
-                AccentButton { objectName: "navHistory"; text: qsTr("History"); highlighted: pages.currentIndex === 3; onClicked: win.showPage(3) }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Rectangle {
+                        implicitWidth: 8
+                        implicitHeight: 8
+                        Layout.preferredWidth: 8
+                        Layout.preferredHeight: 8
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: width / 2
+                        antialiasing: true
+                        color: !backend.connected ? theme.colors.selection
+                                                 : backend.ready ? theme.accent : theme.foreground
+                    }
+                    Label {
+                        objectName: "readiness"
+                        text: !backend.connected ? qsTr("The dictation service is not running")
+                                                 : backend.ready ? qsTr("Ready") : qsTr("Starting")
+                        color: theme.foreground
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 12
+                    spacing: 8
+
+                    Rectangle {
+                        implicitWidth: 8
+                        implicitHeight: 8
+                        Layout.preferredWidth: 8
+                        Layout.preferredHeight: 8
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: width / 2
+                        antialiasing: true
+                        color: backend.phase === "recording" ? theme.accent : theme.colors.selection
+                    }
+                    Label {
+                        objectName: "phase"
+                        text: backend.phase === "recording" ? qsTr("Recording") : qsTr("Idle")
+                        color: theme.foreground
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+
+                AccentButton {
+                    objectName: "navLanguage"
+                    text: qsTr("Language")
+                    highlighted: pages.currentIndex === 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    onClicked: win.showPage(0)
+                }
+                AccentButton {
+                    objectName: "navMicrophone"
+                    text: qsTr("Microphone")
+                    highlighted: pages.currentIndex === 1
+                    Layout.fillWidth: true
+                    onClicked: win.showPage(1)
+                }
+                AccentButton {
+                    objectName: "navVocabulary"
+                    text: qsTr("Vocabulary")
+                    highlighted: pages.currentIndex === 2
+                    Layout.fillWidth: true
+                    onClicked: win.showPage(2)
+                }
+                AccentButton {
+                    objectName: "navHistory"
+                    text: qsTr("History")
+                    highlighted: pages.currentIndex === 3
+                    Layout.fillWidth: true
+                    onClicked: win.showPage(3)
+                }
                 Item { Layout.fillHeight: true }
             }
 
@@ -92,8 +174,17 @@ ApplicationWindow {
                 Layout.fillHeight: true
 
                 ColumnLayout {
-                    spacing: 10
-                    Label { objectName: "pageTitle"; text: qsTr("Language"); font.pixelSize: 20; color: theme.foreground }
+                    spacing: 8
+                    Label {
+                        objectName: "pageTitle"
+                        text: qsTr("Language")
+                        font.pixelSize: 22
+                        font.weight: Font.DemiBold
+                        color: theme.foreground
+                        verticalAlignment: Text.AlignVCenter
+                        Layout.preferredHeight: 36
+                        Layout.fillWidth: true
+                    }
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
@@ -103,6 +194,7 @@ ApplicationWindow {
                     Label {
                         visible: backend.loadedPack.length > 0
                         color: theme.foreground
+                        font.pixelSize: 13
                         text: qsTr("Pack: %1").arg(backend.loadedPack)
                     }
                     Label {
@@ -111,18 +203,23 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: theme.foreground
+                        font.pixelSize: 13
                         text: qsTr("Last dictation: %1").arg(backend.lastText)
                     }
                     Flickable {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.topMargin: 4
                         contentWidth: width
                         contentHeight: languageColumn.implicitHeight
                         clip: true
+                        pixelAligned: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
                         Column {
                             id: languageColumn
                             width: parent.width
-                            spacing: 4
+                            spacing: 2
                             Repeater {
                                 model: backend.languages
                                 delegate: AccentButton {
@@ -140,12 +237,25 @@ ApplicationWindow {
                 }
 
                 ColumnLayout {
-                    spacing: 10
-                    Label { text: qsTr("Microphone"); font.pixelSize: 20; color: theme.foreground }
+                    spacing: 8
+                    Label {
+                        text: qsTr("Microphone")
+                        font.pixelSize: 22
+                        font.weight: Font.DemiBold
+                        color: theme.foreground
+                        verticalAlignment: Text.AlignVCenter
+                        Layout.preferredHeight: 36
+                        Layout.fillWidth: true
+                    }
                     CheckBox {
                         objectName: "keepAwake"
                         text: qsTr("Keep the microphone awake")
                         checked: backend.keepMicrophoneReady
+                        leftPadding: 0
+                        rightPadding: 0
+                        topPadding: 4
+                        bottomPadding: 4
+                        spacing: 10
                         Material.roundedScale: theme.radius
                         onToggled: if (checked !== backend.keepMicrophoneReady) backend.setFlag("keepMicrophoneReady", checked)
                     }
@@ -154,12 +264,18 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: theme.foreground
+                        font.pixelSize: 13
                         text: qsTr("On a laptop, an open microphone blocks audio suspend.")
                     }
                     CheckBox {
                         objectName: "autoPaste"
                         text: qsTr("Auto-paste")
                         checked: backend.autoPaste
+                        leftPadding: 0
+                        rightPadding: 0
+                        topPadding: 4
+                        bottomPadding: 4
+                        spacing: 10
                         Material.roundedScale: theme.radius
                         onToggled: if (checked !== backend.autoPaste) backend.setFlag("autoPasteEnabled", checked)
                     }
@@ -167,16 +283,24 @@ ApplicationWindow {
                         objectName: "soundEffects"
                         text: qsTr("Sound effects")
                         checked: backend.soundEffects
+                        leftPadding: 0
+                        rightPadding: 0
+                        topPadding: 4
+                        bottomPadding: 4
+                        spacing: 10
                         Material.roundedScale: theme.radius
                         onToggled: if (checked !== backend.soundEffects) backend.setFlag("enableSoundEffects", checked)
                     }
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.leftMargin: 28
+                        spacing: 12
                         Label { text: qsTr("Volume"); color: theme.foreground }
                         Slider {
                             id: volumeSlider
                             objectName: "volume"
                             Layout.fillWidth: true
+                            implicitHeight: 28
                             from: 0
                             to: 1
                             value: backend.soundVolume
@@ -187,6 +311,11 @@ ApplicationWindow {
                         objectName: "showIndicator"
                         text: qsTr("Recording indicator")
                         checked: backend.showIndicator
+                        leftPadding: 0
+                        rightPadding: 0
+                        topPadding: 4
+                        bottomPadding: 4
+                        spacing: 10
                         Material.roundedScale: theme.radius
                         onToggled: if (checked !== backend.showIndicator) backend.setFlag("showRecordingIndicator", checked)
                     }
@@ -194,6 +323,11 @@ ApplicationWindow {
                         objectName: "launchAtLogin"
                         text: qsTr("Launch at login")
                         checked: backend.launchAtLogin
+                        leftPadding: 0
+                        rightPadding: 0
+                        topPadding: 4
+                        bottomPadding: 4
+                        spacing: 10
                         Material.roundedScale: theme.radius
                         onToggled: if (checked !== backend.launchAtLogin) backend.setLaunch(checked)
                     }
@@ -205,13 +339,17 @@ ApplicationWindow {
                     Flickable {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.topMargin: 4
                         contentWidth: width
                         contentHeight: micColumn.implicitHeight
                         clip: true
+                        pixelAligned: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
                         Column {
                             id: micColumn
                             width: parent.width
-                            spacing: 4
+                            spacing: 2
                             AccentButton {
                                 width: parent.width
                                 objectName: "mic-default"
@@ -235,8 +373,16 @@ ApplicationWindow {
                 }
 
                 ColumnLayout {
-                    spacing: 10
-                    Label { text: qsTr("Vocabulary"); font.pixelSize: 20; color: theme.foreground }
+                    spacing: 8
+                    Label {
+                        text: qsTr("Vocabulary")
+                        font.pixelSize: 22
+                        font.weight: Font.DemiBold
+                        color: theme.foreground
+                        verticalAlignment: Text.AlignVCenter
+                        Layout.preferredHeight: 36
+                        Layout.fillWidth: true
+                    }
                     Label {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
@@ -245,6 +391,8 @@ ApplicationWindow {
                     }
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        spacing: 8
                         TextField {
                             id: phraseField
                             objectName: "phraseField"
@@ -265,6 +413,7 @@ ApplicationWindow {
                             objectName: "addReplacement"
                             text: qsTr("Add")
                             highlighted: true
+                            Layout.alignment: Qt.AlignVCenter
                             onClicked: {
                                 backend.replace(phraseField.text, replacementField.text)
                                 phraseField.text = ""
@@ -288,6 +437,7 @@ ApplicationWindow {
                     }
                     Label {
                         objectName: "previewOutput"
+                        visible: text.length > 0
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: theme.foreground
@@ -299,15 +449,19 @@ ApplicationWindow {
                         contentWidth: width
                         contentHeight: ruleColumn.implicitHeight
                         clip: true
+                        pixelAligned: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
                         Column {
                             id: ruleColumn
                             width: parent.width
-                            spacing: 4
+                            spacing: 2
                             Repeater {
                                 model: backend.replacements
                                 delegate: RowLayout {
                                     required property var modelData
                                     width: ruleColumn.width
+                                    spacing: 8
                                     Label {
                                         objectName: "rule-" + modelData.from
                                         Layout.fillWidth: true
@@ -326,14 +480,25 @@ ApplicationWindow {
                 }
 
                 ColumnLayout {
-                    spacing: 10
-                    Label { text: qsTr("History"); font.pixelSize: 20; color: theme.foreground }
+                    spacing: 8
+                    Label {
+                        text: qsTr("History")
+                        font.pixelSize: 22
+                        font.weight: Font.DemiBold
+                        color: theme.foreground
+                        verticalAlignment: Text.AlignVCenter
+                        Layout.preferredHeight: 36
+                        Layout.fillWidth: true
+                    }
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        spacing: 8
                         TextField {
                             id: retentionField
                             objectName: "retentionField"
                             Layout.preferredWidth: 320
+                            Layout.fillWidth: true
                             placeholderText: qsTr("Retention in seconds")
                             text: String(backend.retentionSeconds)
                             Material.roundedScale: theme.radius
@@ -346,11 +511,13 @@ ApplicationWindow {
                             text: qsTr("Confirm shortening retention")
                             visible: backend.needsConfirm
                             highlighted: true
+                            Layout.alignment: Qt.AlignVCenter
                             onClicked: backend.setRetention(Number(retentionField.text), true)
                         }
                         AccentButton {
                             objectName: "clearHistory"
                             text: qsTr("Delete history")
+                            Layout.alignment: Qt.AlignVCenter
                             onClicked: {
                                 confirm.question = qsTr("Delete every saved dictation?")
                                 confirm.mode = "clear"
@@ -362,6 +529,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: theme.foreground
+                        font.pixelSize: 13
                         text: qsTr("Zero keeps history until you delete it.")
                     }
                     Label {
@@ -383,17 +551,22 @@ ApplicationWindow {
                         contentWidth: width
                         contentHeight: historyColumn.implicitHeight
                         clip: true
+                        pixelAligned: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
                         Column {
                             id: historyColumn
                             width: parent.width
-                            spacing: 8
+                            spacing: 10
                             Repeater {
                                 model: backend.history
                                 delegate: RowLayout {
                                     required property var modelData
                                     width: historyColumn.width
+                                    spacing: 8
                                     ColumnLayout {
                                         Layout.fillWidth: true
+                                        spacing: 2
                                         Label {
                                             color: theme.foreground
                                             text: modelData.failed ? qsTr("Failed") : (modelData.text || "")
@@ -402,16 +575,19 @@ ApplicationWindow {
                                         }
                                         Label {
                                             color: theme.foreground
+                                            font.pixelSize: 13
                                             text: new Date(modelData.createdAt).toLocaleString(Qt.locale(translator.language), Locale.ShortFormat)
                                         }
                                     }
                                     AccentButton {
                                         visible: modelData.failed
                                         text: qsTr("Retry")
+                                        Layout.alignment: Qt.AlignVCenter
                                         onClicked: backend.retryHistory(modelData.id)
                                     }
                                     AccentButton {
                                         text: qsTr("Delete")
+                                        Layout.alignment: Qt.AlignVCenter
                                         onClicked: {
                                             confirm.question = qsTr("Delete this dictation?")
                                             confirm.mode = "delete"
@@ -434,15 +610,23 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        padding: 24
+        padding: 20
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Material.elevation: 0
+        Material.roundedScale: theme.radius
+        enter: Transition {}
+        exit: Transition {}
+        Overlay.modal: Item {}
+        Overlay.modeless: Item {}
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection
+            border.width: 1
             radius: theme.radius
+            antialiasing: theme.radius > 0
         }
         ColumnLayout {
-            spacing: 8
+            spacing: 6
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             Repeater {
@@ -458,14 +642,18 @@ ApplicationWindow {
                 ]
                 delegate: RowLayout {
                     required property var modelData
-                    spacing: 24
+                    spacing: 16
                     Label {
                         Layout.preferredWidth: 140
                         text: modelData.keys
                         color: theme.accent
-                        font.bold: true
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
                     }
-                    Label { text: modelData.action; color: theme.foreground }
+                    Label {
+                        text: modelData.action
+                        color: theme.foreground
+                    }
                 }
             }
         }
@@ -480,20 +668,40 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        padding: 24
+        padding: 20
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Material.elevation: 0
+        Material.roundedScale: theme.radius
+        enter: Transition {}
+        exit: Transition {}
+        Overlay.modal: Item {}
+        Overlay.modeless: Item {}
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection
+            border.width: 1
             radius: theme.radius
+            antialiasing: theme.radius > 0
         }
         ColumnLayout {
             spacing: 12
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
-            Label { text: confirm.question; color: theme.foreground; font.pixelSize: 18 }
-            Label { text: qsTr("This cannot be undone."); color: theme.foreground }
+            Label {
+                text: confirm.question
+                color: theme.foreground
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+            }
+            Label {
+                text: qsTr("This cannot be undone.")
+                color: theme.foreground
+            }
             RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                spacing: 8
+                Item { Layout.fillWidth: true }
                 AccentButton {
                     objectName: "confirmCancel"
                     text: qsTr("Cancel")

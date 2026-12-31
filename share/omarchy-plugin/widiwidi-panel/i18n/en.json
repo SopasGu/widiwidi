@@ -2,8 +2,8 @@
   "tooltip": "Widiwidi",
   "phase.recording": "Recording",
   "phase.idle": "Idle",
-  "language": "Language",
-  "microphone": "Microphone",
+  "language": "Language: %1",
+  "microphone": "Microphone: %1",
   "last": "Last line",
   "settings": "Settings",
   "empty": "No dictation yet"

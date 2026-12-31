@@ -17,35 +17,44 @@ Window {
     readonly property string line: indicator.line
     readonly property string caption: line.length ? line : qsTr("Listening")
 
-    width: Math.min(640, Math.max(160, captionText.implicitWidth + 48))
-    height: 44
+    // Insets, disc, and gap. The caption width is the rest, so the window stays capped.
+    readonly property int inset: 16
+    readonly property int gap: 8
+    readonly property int disc: 6
+    readonly property int chrome: inset * 2 + disc + gap
+
+    height: 40
+    width: Math.min(640, Math.max(160, captionText.implicitWidth + chrome))
 
     Rectangle {
         anchors.fill: parent
         radius: height / 2
         color: theme.background
-        border.color: theme.accent
-        border.width: 2
+        border.width: 1
+        border.color: theme.colors.selection
+        antialiasing: true
 
         Row {
             anchors.centerIn: parent
-            spacing: 10
+            spacing: pill.gap
 
             Rectangle {
-                width: 10
-                height: 10
-                radius: 5
+                width: pill.disc
+                height: pill.disc
+                radius: width / 2
+                color: theme.accent
+                antialiasing: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: indicator.phase === "recording" ? theme.accent : theme.foreground
             }
 
             Label {
                 id: captionText
                 text: pill.caption
                 color: theme.foreground
-                font.pixelSize: 15
+                font.pixelSize: 14
                 elide: Text.ElideRight
-                width: Math.min(560, implicitWidth)
+                width: Math.min(implicitWidth, 640 - pill.chrome)
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
     }
