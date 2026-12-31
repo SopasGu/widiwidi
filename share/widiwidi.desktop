@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Widiwidi
+Name[da]=Widiwidi
+Comment=Dictate on this desktop with TinyASR
+Comment[da]=Dikter på dette skrivebord med TinyASR
+Exec=widiwidi
+Icon=widiwidi
+Terminal=false
+Categories=Utility;
+StartupWMClass=widiwidi

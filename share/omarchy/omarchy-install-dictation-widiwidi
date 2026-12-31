@@ -1,0 +1,71 @@
+#!/bin/bash
+
+# omarchy:summary=Install and configure Widiwidi dictation
+# omarchy:args=[--background]
+
+set -euo pipefail
+
+background=false
+if [[ ${1:-} == "--background" ]]; then
+  background=true
+elif (($# > 0)); then
+  echo "Usage: omarchy install dictation widiwidi [--background]" >&2
+  exit 1
+fi
+
+if [[ $background == false ]]; then
+  echo "Installing Widiwidi dictation..."
+fi
+
+bin=$(command -v widiwidi)
+prefix=$(cd "$(dirname "$bin")/.." && pwd)
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+mkdir -p "$config_home/systemd/user"
+cat > "$config_home/systemd/user/widiwidi.service" <<EOF
+[Unit]
+Description=Widiwidi dictation
+After=graphical-session.target pipewire.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=${bin} service
+Restart=on-failure
+RestartSec=2
+KillMode=control-group
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+
+plugin_src="$prefix/share/widiwidi/omarchy-plugin/widiwidi-panel"
+plugin_dst="$config_home/omarchy/plugins/widiwidi-panel"
+if [[ -d $plugin_src ]]; then
+  mkdir -p "$config_home/omarchy/plugins"
+  ln -sfn "$plugin_src" "$plugin_dst"
+fi
+
+systemctl --user daemon-reload
+systemctl --user enable --now widiwidi.service
+
+ready=false
+for _ in $(seq 1 180); do
+  if widiwidi status | jq -e '.ok == true and .ready == true' >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  sleep 1
+done
+if [[ $ready == false ]]; then
+  echo "Widiwidi did not become ready. Check: journalctl --user -u widiwidi.service" >&2
+  exit 1
+fi
+
+omarchy-dictation-use widiwidi
+omarchy-restart-hyprctl || true
+if [[ $background == false ]]; then
+  omarchy-notification-send -g  "Widiwidi" "$(omarchy-i18n dictation.hint)" -t 10000
+  widiwidi settings
+fi

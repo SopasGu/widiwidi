@@ -1,0 +1,15 @@
+[Unit]
+Description=Widiwidi dictation
+After=graphical-session.target pipewire.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/widiwidi service
+Restart=on-failure
+RestartSec=2
+KillMode=control-group
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target

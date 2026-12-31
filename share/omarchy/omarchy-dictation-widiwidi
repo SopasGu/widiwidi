@@ -1,0 +1,17 @@
+#!/bin/bash
+
+# omarchy:summary=Record dictation using Widiwidi
+# omarchy:args=<start|stop|toggle>
+
+case "${1:-}" in
+  start) widiwidi start ;;
+  stop)
+    if omarchy-cmd-missing widiwidi || ! systemctl --user is-active --quiet widiwidi.service; then
+      exit 0
+    else
+      widiwidi stop
+    fi
+    ;;
+  toggle) widiwidi record ;;
+  *) echo "Usage: omarchy dictation widiwidi <start|stop|toggle>" >&2; exit 1 ;;
+esac

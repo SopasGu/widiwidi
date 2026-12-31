@@ -1,0 +1,15 @@
+#!/bin/bash
+# Fetch the pinned TinyASR source without its model blobs. The English pack
+# and the other language packs are downloaded by the dictation service.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+pin=$(tr -d '[:space:]' < "$root/TINYASR_COMMIT")
+dest=$root/third_party/tinyasr
+if [[ -f $dest/include/tinyasr.h && $(git -C "$dest" rev-parse HEAD 2>/dev/null || true) == "$pin" ]]; then
+  exit 0
+fi
+rm -rf "$dest"
+git clone --filter=blob:none --sparse https://github.com/dkaraush/tinyasr "$dest"
+git -C "$dest" sparse-checkout set --no-cone src include Cargo.toml LICENSE README.md
+git -C "$dest" checkout "$pin"
+echo "TinyASR $pin"

@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# omarchy:summary=Remove Widiwidi dictation from the desktop
+# omarchy:args=
+
+set -euo pipefail
+
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+echo "Removing Widiwidi dictation..."
+
+systemctl --user disable --now widiwidi.service 2>/dev/null || true
+omarchy-shell -q shell setPluginEnabled widiwidi.panel false >/dev/null 2>&1 || true
+
+unit="$config_home/systemd/user/widiwidi.service"
+if [[ -f $unit ]]; then
+  rm -f "$unit"
+fi
+plugin="$config_home/omarchy/plugins/widiwidi-panel"
+if [[ -L $plugin ]]; then
+  rm -f "$plugin"
+fi
+
+systemctl --user daemon-reload || true
+
+backend_config="$config_home/omarchy/defaults/dictation"
+if [[ -f $backend_config && $(< "$backend_config") == "widiwidi" ]]; then
+  rm -f "$backend_config"
+fi
+
+omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
+omarchy-restart-hyprctl || true
