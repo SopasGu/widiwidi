@@ -1,51 +1,129 @@
 # Widiwidi
 
-Local voice dictation for [Omarchy](https://omarchy.org). Press **Alt+Space**, speak, then press it again to paste into the focused window. You can also hold **Right Alt** and release it to finish.
+**Private voice dictation for [Omarchy](https://omarchy.org), powered by [Telegram’s TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).**
 
-![Widiwidi showing a live transcription of a note](docs/demo.gif)
+Put your cursor where you’d normally type. Hold **Right Alt**, say what’s on your mind, and let go. Widiwidi pastes your words into the app you’re already using.
 
-The recording above uses synthetic speech and Widiwidi’s real indicator. The final text comes from a second recognition pass with your vocabulary replacements applied.
+![Widiwidi’s recording indicator transcribing “I can write a note without using the keyboard”](docs/demo.gif)
 
-Widiwidi runs [TinyASR](https://github.com/dkaraush/tinyasr) on your CPU. No account, API key, or dedicated GPU is required. Once the models you need are installed, recognition works offline. You can close the settings window and keep dictating.
+*Live preview using synthetic speech.*
+
+For a longer thought, press **Alt+Space** once to start and again to finish. You can close the settings window and keep dictating.
+
+- **Your voice stays on your computer.** TinyASR runs on your CPU. Widiwidi never sends audio or transcripts to a speech service.
+- **Works offline.** Download your language pack once and dictate without an internet connection.
+- **Free and open source.** No account, subscription, API key, or dedicated GPU required.
+- **Built for Omarchy.** Use the dictation shortcuts you already have. Add the bar icon if you want quick access to settings and recent text.
+
+[Install the beta](#install-the-beta) · [Privacy and storage](#privacy-and-storage) · [Build from source](#build-from-source)
 
 ## Install the beta
 
-The [v0.2.0 prerelease](https://github.com/SopasGu/widiwidi/releases/tag/v0.2.0) includes an unsigned x86-64 Arch package. Use an up-to-date Omarchy system with the dictation backend commands, PipeWire’s PulseAudio compatibility service, and a working microphone.
+On an up-to-date **x86-64 Omarchy** desktop, download the [v0.2.0 Arch package](https://github.com/SopasGu/widiwidi/releases/download/v0.2.0/widiwidi-0.2.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/SopasGu/widiwidi/releases/download/v0.2.0/SHA256SUMS) into the same folder.
 
-Download the package and `SHA256SUMS` from that release into the same directory. From that directory run
+The beta package is unsigned. Open a terminal in that folder and verify the download.
 
 ```bash
 sha256sum --check --ignore-missing SHA256SUMS
+```
+
+Once the package reports `OK`, install it and select Widiwidi as your default dictation backend.
+
+```bash
 sudo pacman -U ./widiwidi-0.2.0-1-x86_64.pkg.tar.zst
 omarchy default dictation widiwidi
 ```
 
-Check that the package reports `OK` before installing. The last command switches the default dictation backend, enables a systemd user service at login, and registers the optional bar panel. If you installed a previous copy under `~/.local/bin`, check `type -a widiwidi` for a local executable shadowing the package.
+The first launch downloads about **37 MiB** for English, Russian, Ukrainian, language detection, and voice detection. Once Widiwidi says **Ready**, open a text editor and try **Right Alt**.
 
-First launch downloads about **37 MiB** from Hugging Face for the English/Russian/Ukrainian pack, language identification, and voice detection. Additional packs are typically 30–38 MiB each. Selecting **Auto** can trigger a download when a new language is detected. Choose an explicit installed language before going offline. Widiwidi checks new downloads against [pinned SHA-256 hashes](models.sha256).
+<details>
+<summary>Requirements and upgrades from a local build</summary>
 
-## Using Widiwidi
+You’ll need Omarchy’s dictation commands, PipeWire’s PulseAudio compatibility service, and a working microphone. Setup starts a systemd user service, enables it at login, and registers the optional bar panel.
 
-Open **Widiwidi** from the launcher or run `widiwidi settings`. Omarchy owns the global shortcuts. No extra keybindings are needed.
+If you previously installed from source, run `type -a widiwidi`. An older copy in `~/.local/bin` can take precedence over `/usr/bin/widiwidi`. Move the old executable and its Omarchy adapter scripts aside before selecting the packaged backend.
 
-![Language and model settings](screenshot.png)
+</details>
+
+## Make it yours
+
+Open **Widiwidi** from the launcher or run `widiwidi settings`.
+
+### Choose a language
+
+Use **Auto** to detect one language per recording, or pick a language yourself. Widiwidi downloads additional packs as needed, typically 30–38 MiB each. **Going offline?** Select an installed language first so Auto won’t request a new pack.
+
+![Widiwidi language picker showing installed and available languages](screenshot.png)
+
+### Get names right
+
+If “oh marchy” keeps showing up in your notes, add a replacement under **Vocabulary**. You can also do it from the terminal.
+
+```bash
+widiwidi vocab replace "oh marchy" Omarchy
+widiwidi vocab preview "oh marchy on hyprland"
+```
+
+With the default vocabulary, the preview reads **Omarchy on Hyprland**. Widiwidi applies replacements after the final recognition pass, so the pasted text can differ from the live preview.
+
+### Keep the controls in your bar
+
+The optional panel comes with the app. Click the hand icon to read your last dictation, switch microphones, or turn off auto-paste.
+
+```bash
+omarchy plugin enable widiwidi.panel
+```
+
+![Widiwidi panel showing the last dictation, language, microphone, and quick settings](docs/panel.png)
+
+You can hide the panel with `omarchy plugin disable widiwidi.panel` and keep using both shortcuts.
+
+## Privacy and storage
+
+**Speech recognition happens entirely on your machine.** Widiwidi contacts Hugging Face to download models. The host can see which pack you request. Widiwidi verifies new downloads against [pinned SHA-256 hashes](models.sha256).
+
+- **Microphone** — By default, Widiwidi closes the microphone between recordings. Leave **Keep microphone ready** off to keep that behavior.
+- **Audio** — Successful dictations save only the text. If recognition fails, Widiwidi can keep a local WAV file so you can retry.
+- **History** — Widiwidi keeps plaintext transcripts and failed attempts for **30 days** by default. You can shorten that period or delete entries in **History**. Setting it to **0 keeps history indefinitely**. This beta has no history-off mode.
+- **Clipboard** — Widiwidi copies the final text to your clipboard and pastes into the focused window. Turning off auto-paste still copies the text. Clearing Widiwidi history leaves copies in other apps and clipboard managers untouched.
+
+<details>
+<summary>Local files and history controls</summary>
+
+| Default path | Contents |
+| --- | --- |
+| `~/.config/widiwidi/settings.json` | Preferences and vocabulary |
+| `~/.local/share/widiwidi/models/` | Downloaded models |
+| `~/.local/share/widiwidi/history.json` | Transcripts and failed attempts |
+| `~/.local/share/widiwidi/audio/` | Recordings saved for retry |
+| `$XDG_RUNTIME_DIR/widiwidi/` | Control socket, cue sounds, and `status.json` with the live preview and last transcript |
+
+The running service checks for expired entries every minute. To keep just one day of history, run
+
+```bash
+widiwidi general set recordingPreservationPeriod 86400
+```
+
+If shortening the period would delete entries, review the count before repeating with `--confirm`. To delete **all** saved dictations and retry audio, run `widiwidi history clear --confirm`.
+
+</details>
+
+## Keyboard and terminal
+
+<details>
+<summary>Settings shortcuts</summary>
 
 | Shortcut | Action |
 | --- | --- |
-| Alt+Space | Start or finish a dictation |
-| Hold Right Alt | Record while held |
 | Ctrl+1 through Ctrl+4 | Language, Microphone, Vocabulary, History |
 | Ctrl+Shift+D | Ask to clear history |
 | F1 or Ctrl+? | Show shortcuts |
 | Ctrl+W or Ctrl+Q | Close settings |
 
-### Optional bar panel
+</details>
 
-Run `omarchy plugin enable widiwidi.panel` to add the hand icon. Click it to check the last dictation or change settings. Hide it with `omarchy plugin disable widiwidi.panel`. The app already includes the panel, so you only need the separate archive for a standalone plugin installation.
-
-![Bar panel with example text and settings](docs/panel.png)
-
-### CLI
+<details>
+<summary>CLI examples and agent integration</summary>
 
 ```bash
 widiwidi status
@@ -53,35 +131,14 @@ widiwidi language show
 widiwidi language set en
 widiwidi audio show
 widiwidi audio select default
-widiwidi vocab replace "oh marchy" Omarchy
-widiwidi vocab preview "oh marchy on hyprland"
 widiwidi general set autoPasteEnabled false
+widiwidi history list --limit 5
 widiwidi transcribe ./note.wav
 ```
 
-Turning off auto-paste still copies the text. File transcription returns JSON without pasting or adding a history entry. Use `widiwidi cancel` to discard an active recording. Run `widiwidi help` for all commands. Agent users can review the [optional skill](share/skill/SKILL.md) before running `widiwidi skill install`.
+File transcription returns JSON without pasting or adding a history entry. Use `widiwidi cancel` to discard an active recording. Run `widiwidi help` for all commands. Agent users can review the [optional skill](share/skill/SKILL.md) before running `widiwidi skill install`.
 
-## Privacy and storage
-
-Speech recognition stays on this device. Model requests reveal the requested pack to the download host. The microphone normally closes after a recording. Leave **Keep microphone ready** off if you want the input closed between recordings.
-
-| Default path | Contents |
-| --- | --- |
-| `~/.config/widiwidi/settings.json` | Preferences and vocabulary |
-| `~/.local/share/widiwidi/models/` | Downloaded models |
-| `~/.local/share/widiwidi/history.json` | Plaintext transcripts and failed attempts |
-| `~/.local/share/widiwidi/audio/` | WAV files retained for failed attempts |
-| `$XDG_RUNTIME_DIR/widiwidi/` | Control socket, partial and last transcript in status.json, cue sounds |
-
-History defaults to **30 days**. The running service checks for expired entries every minute. A retention value of **0 keeps history indefinitely**. There is no history-off mode in this beta.
-
-```bash
-widiwidi history list --limit 5
-widiwidi general set recordingPreservationPeriod 86400
-widiwidi history clear --confirm
-```
-
-The second command requests one day of retention. If it would delete anything, review the count before repeating with `--confirm`. The last command deletes all saved dictations and retry audio. Clearing Widiwidi history cannot clear other apps, terminal output, or your clipboard manager. Keep the intended window focused until pasting finishes.
+</details>
 
 ## Troubleshooting
 
@@ -91,7 +148,10 @@ The second command requests one day of retention. If it would delete anything, r
 - **Service unavailable** — Run `widiwidi doctor` and `journalctl --user -u widiwidi.service -n 40`. Review output for private information before sharing it.
 - **Panel missing** — Run `omarchy-shell shell rescanPlugins` and then `omarchy plugin enable widiwidi.panel`.
 
-## Build from a Git checkout
+## Build from source
+
+<details>
+<summary>Build, test, and install from a Git checkout</summary>
 
 ```bash
 sudo pacman -S --needed base-devel git cmake rust dbus curl jq zlib ffmpeg \
@@ -110,6 +170,8 @@ omarchy default dictation widiwidi
 ```
 
 Ensure `~/.local/bin` is on your desktop session’s PATH. The release’s `-source.tar.gz` includes the pinned TinyASR sources, so skip cloning and `bin/fetch-tinyasr` when building that archive. The tests use separate models and synthetic input. They do not use your microphone or clipboard.
+
+</details>
 
 ## Uninstall
 
