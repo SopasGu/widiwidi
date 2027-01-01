@@ -1,4 +1,5 @@
 #include <QDir>
+#include <QScopeGuard>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -547,6 +548,120 @@ private slots:
         qunsetenv("WIDIWIDI_NO_DOWNLOAD");
         qunsetenv("WIDIWIDI_NO_SERVICE");
         QLocalServer::removeServer(socket);
+    }
+
+    void failedPreferenceWriteRollsBack() {
+        QTemporaryDir dir;
+        Store store(dir.filePath("config"), dir.filePath("data"));
+        QVERIFY(QFile::rename(dir.filePath("config"), dir.filePath("saved")));
+        QVERIFY(write(dir.filePath("config"), "blocked"));
+        QVERIFY(!store.setBool("autoPasteEnabled", false).isEmpty());
+        QVERIFY(store.settings().autoPaste);
+    }
+
+    void liveSettings() {
+        QTemporaryDir temp;
+        QVERIFY(temp.isValid());
+        const QString root = temp.path();
+        const QString binary = QCoreApplication::applicationDirPath() + "/widiwidi";
+        const QString models = qEnvironmentVariable("WIDIWIDI_TEST_MODELS", QDir::currentPath() + "/test-models");
+        QVERIFY(QDir(root).mkpath("data"));
+        QVERIFY(QFile::link(models, root + "/data/models"));
+        QVERIFY(QFile::link(binary, root + "/widiwidi"));
+        for (const auto &helper : {"pactl", "omarchy-battery-present", "omarchy-notification-send"})
+            QVERIFY(QFile::link("/usr/bin/false", root + "/" + helper));
+        // Model login state without ever calling the user's service manager.
+        const QString manager = root + "/systemctl";
+        QVERIFY(write(manager, "#!/bin/sh\ncase $2 in\n"
+                               "enable) touch \"$HOME/login\";;\n"
+                               "disable) rm -f \"$HOME/login\";;\n"
+                               "is-enabled) test -e \"$HOME/login\";;\n"
+                               "*) exit 1;;\nesac\n"));
+        QVERIFY(QFile::setPermissions(manager, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        QVERIFY(write(root + "/login", ""));
+        const auto original = QProcessEnvironment::systemEnvironment();
+        const QMap<QByteArray, QString> env{
+            {"HOME", root}, {"PATH", root + ":" + original.value("PATH")},
+            {"XDG_RUNTIME_DIR", root}, {"WIDIWIDI_RUNTIME", root + "/widiwidi-run"},
+            {"WIDIWIDI_CONFIG", root + "/config"}, {"WIDIWIDI_DATA", root + "/data"},
+            {"WIDIWIDI_SOCKET", root + "/widiwidi-run/control.sock"},
+            {"WIDIWIDI_NO_DOWNLOAD", "1"}, {"WIDIWIDI_NO_SERVICE", "1"}};
+        const auto restore = qScopeGuard([&] {
+            for (const auto &key : env.keys()) {
+                if (original.contains(key))
+                    qputenv(key, original.value(key).toUtf8());
+                else
+                    qunsetenv(key);
+            }
+        });
+        for (auto it = env.begin(); it != env.end(); ++it)
+            qputenv(it.key(), it.value().toUtf8());
+
+        QProcess service, panel;
+        const auto stop = qScopeGuard([&] {
+            for (auto *p : {&panel, &service}) {
+                if (p->state() == QProcess::NotRunning) continue;
+                p->terminate();
+                p->waitForFinished(2000);
+            }
+        });
+        service.start(binary, {"service"});
+        QVERIFY(service.waitForStarted());
+        QTRY_VERIFY(QFile::exists(root + "/widiwidi-run/status.json"));
+        Translator translator(root + "/language");
+        Theme theme(root);
+        Backend backend;
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("initialPage", "microphone");
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto *paste = item(window->contentItem(), "autoPaste");
+        auto *login = item(window->contentItem(), "launchAtLogin");
+        QVERIFY(paste && login);
+        QTRY_VERIFY(login->property("checked").toBool());
+        QTRY_VERIFY(paste->property("checked").toBool());
+        auto cli = [&](const QStringList &args) {
+            QProcess process;
+            process.start(binary, args);
+            if (!process.waitForFinished(5000) || process.exitCode() != 0)
+                return QJsonObject{};
+            return QJsonDocument::fromJson(process.readAllStandardOutput()).object();
+        };
+        QVERIFY(cli({"audio", "show"})["launchAtLogin"].toBool());
+        const QString harness = qEnvironmentVariable("WIDIWIDI_TEST_PANEL");
+        if (!harness.isEmpty()) {
+            panel.setProcessChannelMode(QProcess::MergedChannels);
+            panel.start("quickshell", {"-p", harness, "--no-color"});
+            QVERIFY(panel.waitForStarted());
+            QByteArray log;
+            QTRY_VERIFY2_WITH_TIMEOUT((log += panel.readAll()).contains("PANEL_READY"), log.constData(), 8000);
+        }
+        clickItem(window, paste);
+        QTRY_VERIFY(!backend.autoPaste());
+        QVERIFY(login->property("checked").toBool());
+        if (harness.isEmpty()) {
+            QVERIFY(cli({"general", "set", "autoPasteEnabled", "true"})["ok"].toBool());
+        } else {
+            // The open panel sees the app's write and toggles it back.
+            QTRY_VERIFY_WITH_TIMEOUT(panel.state() == QProcess::NotRunning, 8000);
+            const QByteArray output = panel.readAll();
+            QVERIFY2(output.contains("PANEL_SYNCED"), output.constData());
+        }
+        QTRY_VERIFY(paste->property("checked").toBool());
+        QVERIFY(cli({"general", "set", "launchAtLogin", "false"})["ok"].toBool());
+        QTRY_VERIFY(!login->property("checked").toBool());
+        QVERIFY(cli({"general", "set", "launchAtLogin", "true"})["ok"].toBool());
+        QTRY_VERIFY(login->property("checked").toBool());
+        QVERIFY(cli({"audio", "select", "test-input"})["ok"].toBool());
+        QTRY_COMPARE(backend.microphone(), QString("test-input"));
+        QVERIFY(cli({"general", "set", "enableSoundEffects", "false"})["ok"].toBool());
+        QTRY_VERIFY(!backend.soundEffects());
+        QVERIFY(backend.launchAtLogin());
     }
 
     void engineLoadsTheEnglishPack() {

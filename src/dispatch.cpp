@@ -61,13 +61,6 @@ bool serviceActive() {
 }
 
 QJsonObject setGeneral(Store &store, Engine *engine, const QString &key, const QJsonValue &value, bool confirm) {
-    if (key == "autoPasteEnabled") {
-        bool enabled = false;
-        if (!jsonBool(value, &enabled))
-            return error("autoPasteEnabled expects true or false");
-        const QString problem = store.setBool(key, enabled);
-        return problem.isEmpty() ? ok(store.settingsJson()) : error(problem);
-    }
     if (key == "launchAtLogin") {
         bool enabled = false;
         if (!jsonBool(value, &enabled))
@@ -77,9 +70,7 @@ QJsonObject setGeneral(Store &store, Engine *engine, const QString &key, const Q
         systemctl.start("systemctl", {"--user", action, "widiwidi.service"});
         if (!systemctl.waitForFinished(5000) || systemctl.exitCode() != 0)
             return error(QString::fromUtf8(systemctl.readAllStandardError()).trimmed());
-        QJsonObject body = store.settingsJson();
-        body.insert("launchAtLogin", enabled);
-        return ok(body);
+        return ok(store.settingsJson());
     }
     if (key == "recordingPreservationPeriod") {
         if (!value.isDouble())
@@ -87,12 +78,12 @@ QJsonObject setGeneral(Store &store, Engine *engine, const QString &key, const Q
         int wouldDelete = 0;
         const QString problem = store.setRetention(qint64(value.toDouble()), confirm, &wouldDelete);
         if (!problem.isEmpty())
-            return QJsonObject{{"ok", false}, {"error", problem}, {"needsConfirm", true}, {"wouldDelete", wouldDelete}};
+            return QJsonObject{{"ok", false}, {"error", problem}, {"needsConfirm", !confirm && wouldDelete > 0}, {"wouldDelete", wouldDelete}};
         if (engine)
             engine->refreshHistory();
         return ok(store.settingsJson());
     }
-    if (key == "keepMicrophoneReady" || key == "enableSoundEffects" || key == "showRecordingIndicator") {
+    if (key == "autoPasteEnabled" || key == "keepMicrophoneReady" || key == "enableSoundEffects" || key == "showRecordingIndicator") {
         bool enabled = false;
         if (!jsonBool(value, &enabled))
             return error(key + " expects true or false");
@@ -126,9 +117,7 @@ QJsonArray languageOptions(const QString &modelsDir) {
     return options;
 }
 
-} // namespace
-
-QJsonObject dispatch(Store &store, Engine *engine, const QJsonObject &request) {
+QJsonObject handleCommand(Store &store, Engine *engine, const QJsonObject &request) {
     const QString command = request.value("command").toString();
     if (command == "status") {
         if (engine)
@@ -203,11 +192,8 @@ QJsonObject dispatch(Store &store, Engine *engine, const QJsonObject &request) {
     if (command == "audio.set" || command == "general.set") {
         return setGeneral(store, engine, request.value("key").toString(), request.value("value"), request.value("confirm").toBool());
     }
-    if (command == "general.show") {
-        QJsonObject body = store.settingsJson();
-        body.insert("launchAtLogin", launchEnabled());
-        return ok(body);
-    }
+    if (command == "general.show")
+        return ok(store.settingsJson());
     if (command == "vocab.show")
         return ok(QJsonObject{{"replacements", store.settingsJson().value("replacements")}});
     if (command == "vocab.replace") {
@@ -281,6 +267,24 @@ QJsonObject dispatch(Store &store, Engine *engine, const QJsonObject &request) {
         };
     }
     return error(command.isEmpty() ? QString("Missing command") : QString("Unknown command: %1").arg(command));
+}
+
+} // namespace
+
+QJsonObject dispatch(Store &store, Engine *engine, const QJsonObject &request) {
+    QJsonObject reply = handleCommand(store, engine, request);
+    if (!reply.value("ok").toBool())
+        return reply;
+
+    // The user service manager owns this preference, not settings.json.
+    const QString command = request.value("command").toString();
+    const bool set = command == "general.set" || command == "audio.set";
+    if (set || command == "general.show" || command == "audio.show")
+        reply.insert("launchAtLogin", launchEnabled());
+    if (engine && (set || command == "language.set" || command == "audio.select"
+                   || command == "vocab.replace" || command == "vocab.remove"))
+        engine->settingsChanged();
+    return reply;
 }
 
 QJsonObject commandFromArguments(const QStringList &args, QString *error, bool *local) {

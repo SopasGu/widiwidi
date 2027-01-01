@@ -82,6 +82,7 @@ public:
 private:
     void load();
     bool saveSettings() const;
+    QString commitSettings(const Settings &previous);
     bool saveHistory() const;
     bool writeAtomic(const QString &path, const QJsonDocument &document) const;
     QString audioPath(const QString &id) const;

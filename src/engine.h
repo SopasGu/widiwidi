@@ -31,6 +31,7 @@ public:
     QJsonObject cancel();
     QJsonObject transcribeFile(const QString &path, const QString &languageOverride = {});
     void refreshHistory();
+    void settingsChanged();
     QString selectLanguage(const QString &language);
     // Downloads the pack for an explicit language when it is not on disk yet.
     QString ensureLanguage(const QString &language);
@@ -78,6 +79,7 @@ private:
     tinyasr_models *m_models = nullptr;
     tinyasr_session *m_session = nullptr;
     TinylidModel *m_lid = nullptr;
+    QString m_settingsRevision;
     QString m_loadedPack;
     QStringList m_loadedLanguages;
     QString m_activeLanguage;

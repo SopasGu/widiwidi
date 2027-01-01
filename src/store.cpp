@@ -236,29 +236,33 @@ bool Store::saveHistory() const {
     return writeAtomic(m_dataDir + "/history.json", QJsonDocument(array));
 }
 
+QString Store::commitSettings(const Settings &previous) {
+    if (saveSettings())
+        return {};
+    m_settings = previous;
+    return "Could not save settings";
+}
+
 QString Store::setLanguage(const QString &id) {
     const QString trimmed = id.trimmed();
     if (!knownLanguage(trimmed))
         return QString("Unknown language: %1").arg(trimmed);
-    const QString previous = m_settings.language;
+    const Settings previous = m_settings;
     m_settings.language = trimmed.compare("auto", Qt::CaseInsensitive) == 0 ? QString("auto") : trimmed;
-    if (!saveSettings()) {
-        m_settings.language = previous;
-        return "Could not save language settings";
-    }
-    return {};
+    return commitSettings(previous);
 }
 
 QString Store::setMicrophone(const QString &id) {
     const QString trimmed = id.trimmed();
     if (trimmed.contains('\n') || trimmed.contains('\0'))
         return "Invalid microphone";
+    const Settings previous = m_settings;
     m_settings.microphone = trimmed.compare("default", Qt::CaseInsensitive) == 0 ? QString() : trimmed;
-    saveSettings();
-    return {};
+    return commitSettings(previous);
 }
 
 QString Store::setBool(const QString &key, bool value) {
+    const Settings previous = m_settings;
     if (key == "keepMicrophoneReady")
         m_settings.keepMicrophoneReady = value;
     else if (key == "autoPasteEnabled")
@@ -269,16 +273,15 @@ QString Store::setBool(const QString &key, bool value) {
         m_settings.showIndicator = value;
     else
         return QString("Unknown setting: %1").arg(key);
-    saveSettings();
-    return {};
+    return commitSettings(previous);
 }
 
 QString Store::setVolume(double value) {
     if (!(value >= 0.0 && value <= 1.0))
         return "Sound volume must be between 0 and 1";
+    const Settings previous = m_settings;
     m_settings.soundVolume = value;
-    saveSettings();
-    return {};
+    return commitSettings(previous);
 }
 
 int Store::expiredCount(qint64 retentionSeconds) const {
@@ -300,8 +303,10 @@ QString Store::setRetention(qint64 seconds, bool confirm, int *wouldDelete) {
         *wouldDelete = doomed;
     if (doomed > 0 && !confirm)
         return QString("Refusing to shorten history retention without --confirm (%1 would be deleted)").arg(doomed);
+    const Settings previous = m_settings;
     m_settings.retentionSeconds = seconds;
-    saveSettings();
+    if (const QString problem = commitSettings(previous); !problem.isEmpty())
+        return problem;
     prune();
     return {};
 }
@@ -312,29 +317,28 @@ QString Store::replace(const QString &from, const QString &to) {
         return "A replacement needs the phrase it matches";
     if (source.size() > 200 || to.size() > 200)
         return "A replacement phrase is limited to 200 characters";
+    const Settings previous = m_settings;
     for (Replacement &rule : m_settings.replacements) {
         if (rule.from.compare(source, Qt::CaseInsensitive) == 0) {
             rule.from = source;
             rule.to = to;
-            saveSettings();
-            return {};
+            return commitSettings(previous);
         }
     }
     m_settings.replacements.append({source, to});
-    saveSettings();
-    return {};
+    return commitSettings(previous);
 }
 
 QString Store::removeReplacement(const QString &from) {
     const QString source = from.trimmed();
+    const Settings previous = m_settings;
     const auto it = std::remove_if(m_settings.replacements.begin(), m_settings.replacements.end(), [&](const Replacement &rule) {
         return rule.from.compare(source, Qt::CaseInsensitive) == 0;
     });
     if (it == m_settings.replacements.end())
         return QString("No replacement for \"%1\"").arg(source);
     m_settings.replacements.erase(it, m_settings.replacements.end());
-    saveSettings();
-    return {};
+    return commitSettings(previous);
 }
 
 QString Store::apply(const QString &text, const QVector<Replacement> &rules, QJsonArray *changes) {
@@ -499,7 +503,6 @@ QJsonObject Store::settingsJson() const {
         {"soundEffectVolume", m_settings.soundVolume},
         {"showRecordingIndicator", m_settings.showIndicator},
         {"recordingPreservationPeriod", double(m_settings.retentionSeconds)},
-        {"launchAtLogin", false},
         {"replacements", replacementsJson(m_settings.replacements)},
     };
 }

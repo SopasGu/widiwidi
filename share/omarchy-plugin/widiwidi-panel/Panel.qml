@@ -194,7 +194,7 @@ Item {
     autoPaste = !!object.autoPasteEnabled
     sounds = !!object.enableSoundEffects
     indicator = !!object.showRecordingIndicator
-    launch = !!object.launchAtLogin
+    if (typeof object.launchAtLogin === "boolean") launch = object.launchAtLogin
     keepAwake = !!object.keepMicrophoneReady
     if (Array.isArray(object.replacements)) replacements = object.replacements
     if (host && host.followFile) {
@@ -220,7 +220,8 @@ Item {
   function applyAudio(object) {
     if (!object || object.ok === false) return
     devices = Array.isArray(object.devices) ? object.devices : []
-    applyFlags(object)
+    // Only general.show and writes supply toggle state. An audio query can
+    // finish after a newer preference change.
   }
 
   function refresh() {
@@ -434,6 +435,11 @@ Item {
     target: root.host
     enabled: root.host !== null
     function onOpenedChanged() { root.syncOpen() }
+    function onSettingsRevisionChanged() {
+      if (!root.host || !root.host.opened) return
+      root.enqueue([root.bin, "general", "show"], function(code, object) { root.applyGeneral(object) })
+      if (root.page === "language") root.loadLanguages()
+    }
   }
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }

@@ -19,7 +19,7 @@ For a longer thought, press **Alt+Space** once to start and again to finish. You
 
 ## Install the beta
 
-On an up-to-date **x86-64 Omarchy** desktop, download the [v0.2.0 Arch package](https://github.com/SopasGu/widiwidi/releases/download/v0.2.0/widiwidi-0.2.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/SopasGu/widiwidi/releases/download/v0.2.0/SHA256SUMS) into the same folder.
+On an up-to-date **x86-64 Omarchy** desktop, download the [v0.2.1 Arch package](https://github.com/SopasGu/widiwidi/releases/download/v0.2.1/widiwidi-0.2.1-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/SopasGu/widiwidi/releases/download/v0.2.1/SHA256SUMS) into the same folder.
 
 The beta package is unsigned. Open a terminal in that folder and verify the download.
 
@@ -30,7 +30,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 Once the package reports `OK`, install it and select Widiwidi as your default dictation backend.
 
 ```bash
-sudo pacman -U ./widiwidi-0.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./widiwidi-0.2.1-1-x86_64.pkg.tar.zst
 omarchy default dictation widiwidi
 ```
 
@@ -47,7 +47,7 @@ If you previously installed from source, run `type -a widiwidi`. An older copy i
 
 ## Make it yours
 
-Open **Widiwidi** from the launcher or run `widiwidi settings`.
+Open **Widiwidi** from the launcher or run `widiwidi settings`. Changes made in the app, bar panel, or CLI update both open interfaces.
 
 ### Choose a language
 
@@ -168,6 +168,8 @@ WIDIWIDI_TEST_MODELS="$PWD/build/test-models" tests/service.sh build/widiwidi
 cmake --install build --prefix "$HOME/.local"
 omarchy default dictation widiwidi
 ```
+
+On Omarchy, run `tests/panel.sh` to check live settings changes between the app and bar panel in an isolated session.
 
 Ensure `~/.local/bin` is on your desktop session’s PATH. The release’s `-source.tar.gz` includes the pinned TinyASR sources, so skip cloning and `bin/fetch-tinyasr` when building that archive. The tests use separate models and synthetic input. They do not use your microphone or clipboard.
 

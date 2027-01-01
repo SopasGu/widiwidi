@@ -16,6 +16,7 @@
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QTimer>
+#include <QUuid>
 
 #include <zlib.h>
 
@@ -184,6 +185,7 @@ QJsonObject Engine::englishPack(const QString &modelsDir) {
 
 Engine::Engine(Store *store, QObject *parent) : QObject(parent), m_store(store) {
     QDir().mkpath(paths::runtimeDir());
+    m_settingsRevision = QUuid::createUuid().toString();
     rememberLast();
     auto *expiry = new QTimer(this);
     connect(expiry, &QTimer::timeout, this, [this] {
@@ -811,6 +813,7 @@ QJsonObject Engine::statusJson() const {
     return QJsonObject{
         {"ok", true},
         {"ready", m_ready},
+        {"settingsRevision", m_settingsRevision},
         {"phase", m_recording ? "recording" : "idle"},
         {"loadedPack", m_loadedPack},
         {"language", settings.language},
@@ -829,6 +832,13 @@ QJsonObject Engine::fail(const QString &error) const {
     result.insert("ok", false);
     result.insert("error", error);
     return result;
+}
+
+// Announce changes without writing vocabulary or preferences into status.json.
+// A new service instance also gets a distinct revision.
+void Engine::settingsChanged() {
+    m_settingsRevision = QUuid::createUuid().toString();
+    publish();
 }
 
 void Engine::publish() {

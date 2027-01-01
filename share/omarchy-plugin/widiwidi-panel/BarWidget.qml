@@ -13,6 +13,7 @@ BarWidget {
 
   // The transcript stays in the panel. The bar is the talking-hand mark, lit while recording.
   property bool followFile: true
+  property string settingsRevision: ""
   property string phase: "idle"
   property string lastLine: ""
   property string partial: ""
@@ -23,7 +24,7 @@ BarWidget {
   property bool opened: false
   property bool popoutSwitchClosing: false
 
-  readonly property string statusPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/widiwidi/status.json"
+  readonly property string statusPath: (Quickshell.env("WIDIWIDI_RUNTIME") || ((Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/widiwidi")) + "/status.json"
 
   function open() { opened = true }
   function close() { opened = false }
@@ -45,6 +46,7 @@ BarWidget {
     var object = null
     try { object = JSON.parse(text) } catch (error) { return }
     if (!object) return
+    settingsRevision = String(object.settingsRevision || "")
     phase = String(object.phase || "idle")
     var last = object.last || {}
     lastLine = last.text ? String(last.text).slice(0, 2000) : ""

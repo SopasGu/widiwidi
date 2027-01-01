@@ -113,6 +113,7 @@ private:
     int m_wouldDelete = 0;
     double m_soundVolume = 0.7;
     double m_retentionSeconds = 2592000;
+    QString m_settingsRevision;
     QString m_phase = "idle";
     QString m_language = "auto";
     QString m_activeLanguage;

@@ -19,7 +19,12 @@ for model in en-ru-uk.tzf tinylid.bin silero_vad.onnx; do
   ln -s "$models/$model" "$temp/data/models/$model"
 done
 ln -s /usr/bin/true "$temp/bin/omarchy-notification-send"
-ln -s /usr/bin/false "$temp/bin/omarchy-clipboard-paste-text"
+cat > "$temp/bin/omarchy-clipboard-paste-text" <<'SH'
+#!/bin/bash
+printf '%s\n' "$1" > "$HOME/delivery"
+[[ ! -e "$HOME/fail-clipboard" ]]
+SH
+chmod +x "$temp/bin/omarchy-clipboard-paste-text"
 cat > "$temp/bin/curl" <<'SH'
 #!/bin/bash
 while [[ $1 != -o ]]; do shift; done
@@ -63,10 +68,21 @@ done
 espeak-ng -v en-us+m5 -s 145 -w sample.wav 'This is a test of local voice dictation.'
 "$w" transcribe sample.wav | jq -e '.ok and (.text | length > 0)'
 ffmpeg -v error -i sample.wav -ar 16000 -ac 1 -f f32le "$temp/audio.raw"
-"$w" start >/dev/null
-for _ in {1..100}; do [[ ! -e "$temp/done" ]] || break; sleep .05; done
-[[ -e "$temp/done" ]]
+record_sample() {
+  rm -f "$temp/done" "$temp/delivery"
+  "$w" start >/dev/null
+  for _ in {1..100}; do [[ ! -e "$temp/done" ]] || break; sleep .05; done
+  [[ -e "$temp/done" ]]
+}
+"$w" general set autoPasteEnabled false | jq -e '.autoPasteEnabled == false'
+record_sample
+"$w" stop | jq -e '.ok and (.text | length > 0)'
+grep -Fx -- --copy-only "$temp/delivery"
+"$w" general set autoPasteEnabled true | jq -e '.autoPasteEnabled == true'
+touch "$temp/fail-clipboard"
+record_sample
 if "$w" stop > result; then exit 1; fi
+grep -Fx -- --universal "$temp/delivery"
 jq -e '(.error | contains("Clipboard")) and (.last.text | length > 0)' result
 "$w" history clear --confirm | jq -e '.total == 0'
 "$w" read | jq -e '.text == ""'

@@ -2,21 +2,33 @@
 
 #include "paths.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileSystemWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QProcess>
 #include <QTimer>
 
-namespace {
-
-bool mutating(const QString &command) {
-    return command == "start" || command == "stop" || command == "cancel" || command == "record" || command == "transcribe"
-           || command == "language.set" || command == "history.retry";
-}
-
-} // namespace
-
 Backend::Backend(QObject *parent) : QObject(parent) {
+    // QSaveFile replaces the status file atomically. Watch its directory so
+    // a rename cannot detach us after the first update.
+    QDir().mkpath(paths::runtimeDir());
+    auto *watcher = new QFileSystemWatcher({paths::runtimeDir()}, this);
+    connect(watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
+        QFile file(paths::statusPath());
+        if (!file.open(QIODevice::ReadOnly))
+            return;
+        const auto status = QJsonDocument::fromJson(file.readAll()).object();
+        const auto revision = status.value("settingsRevision").toString();
+        if (revision.isEmpty() || revision == m_settingsRevision)
+            return;
+        m_settingsRevision = revision;
+        enqueue({{"command", "general.show"}, {"background", true}});
+        if (status.value("language").toString() != m_language)
+            enqueue({{"command", "language.show"}, {"background", true}});
+    });
+
     auto *battery = new QProcess(this);
     connect(battery, &QProcess::finished, this, [this, battery](int code, QProcess::ExitStatus) {
         m_battery = code == 0;
@@ -157,17 +169,20 @@ void Backend::failConnection(const QString &message) {
 
 void Backend::apply(const QJsonObject &request, const QJsonObject &response) {
     const QString command = request.value("command").toString();
-    m_needsConfirm = response.value("needsConfirm").toBool();
-    m_wouldDelete = response.value("wouldDelete").toInt();
-    if (!response.value("ok").toBool())
+    if (!request.value("background").toBool()) {
+        m_needsConfirm = response.value("needsConfirm").toBool();
+        m_wouldDelete = response.value("wouldDelete").toInt();
         m_notice = response.value("error").toString();
-    else if (!mutating(command))
-        m_notice.clear();
-    else
-        m_notice.clear();
-    emit noticeChanged();
+        emit noticeChanged();
+    }
+    if (!response.value("ok").toBool()) {
+        if (command == "general.set" || command == "audio.set")
+            enqueue({{"command", "general.show"}, {"background", true}});
+        return;
+    }
 
     if (command == "status") {
+        m_settingsRevision = response.value("settingsRevision").toString();
         m_ready = response.value("ready").toBool();
         m_booting = response.value("booting").toBool();
         m_phase = response.value("phase").toString("idle");
@@ -185,12 +200,16 @@ void Backend::apply(const QJsonObject &request, const QJsonObject &response) {
     if (command == "language.show" || command == "language.set") {
         if (response.contains("language"))
             m_language = response.value("language").toString();
+        if (command == "language.set")
+            enqueue({{"command", "language.show"}, {"background", true}});
         if (response.contains("options"))
             m_languages = response.value("options").toArray().toVariantList();
         emit settingsChanged();
         return;
     }
     if (command == "general.show" || command == "general.set" || command == "audio.set") {
+        if (response.contains("replacements"))
+            m_replacements = response.value("replacements").toArray().toVariantList();
         if (response.contains("autoPasteEnabled"))
             m_autoPaste = response.value("autoPasteEnabled").toBool();
         if (response.contains("enableSoundEffects"))
