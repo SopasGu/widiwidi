@@ -65,7 +65,8 @@ Longer phrases win, each stretch of text is replaced once in a single pass.
 - `widiwidi history delete ID --confirm` — refuses without `--confirm`.
 - `widiwidi history clear --confirm` — refuses without `--confirm`.
 - `widiwidi history retry ID` — transcribes a failed take again. Does not paste and does not replace the last dictation.
-- `widiwidi general set recordingPreservationPeriod SECONDS [--confirm]` — retention. `0` keeps history until it is deleted. Shortening refuses without `--confirm` when entries would be deleted.
+- `widiwidi general set historyEnabled true|false` — turn off to stop saving new transcripts and retry audio. Existing entries keep their retention period.
+- `widiwidi general set recordingPreservationPeriod SECONDS [--confirm]` — default 172800 (48 hours) on new installs. `0` keeps history until it is deleted. Shortening refuses without `--confirm` when entries would be deleted.
 - `widiwidi general set enableSoundEffects true`
 - `widiwidi general set soundEffectVolume 0.7`
 - `widiwidi general set showRecordingIndicator true`

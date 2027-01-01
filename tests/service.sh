@@ -87,3 +87,23 @@ jq -e '(.error | contains("Clipboard")) and (.last.text | length > 0)' result
 "$w" history clear --confirm | jq -e '.total == 0'
 "$w" read | jq -e '.text == ""'
 jq -e '.last == {}' "$temp/run/status.json"
+rm "$temp/fail-clipboard"
+record_sample
+"$w" stop | jq -e '.last.text | length > 0'
+"$w" general set historyEnabled false | jq -e '.historyEnabled == false'
+"$w" read | jq -e '.text == ""'
+jq -e '.last == {}' "$temp/run/status.json"
+sha256sum "$temp/data/history.json" > history.sha256
+record_sample
+"$w" stop | jq -e '.ok and (.text | length > 0) and .last == {}'
+grep -Fx -- --universal "$temp/delivery"
+"$w" start --device unplug >/dev/null || true
+for _ in {1..60}; do
+  if "$w" status | jq -e '.phase == "idle" and (.error | contains("Microphone"))' >/dev/null; then break; fi
+  sleep .05
+done
+"$w" status | jq -e '.last == {} and (.error | contains("Microphone"))'
+sha256sum -c history.sha256
+[[ -z $(find "$temp/data/audio" -name '*.wav' -print -quit) ]]
+"$w" general set historyEnabled true | jq -e '.historyEnabled'
+"$w" read | jq -e '.text | length > 0'

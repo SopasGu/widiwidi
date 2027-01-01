@@ -681,7 +681,9 @@ QJsonObject Engine::stop() {
     }
     if (heard.trimmed().isEmpty()) {
         m_pcm = captured;
-        failTake("Speech detected but no words were recognized. Check History to retry.");
+        failTake(m_store->settings().historyEnabled
+                     ? "Speech detected but no words were recognized. Check History to retry."
+                     : "Speech detected but no words were recognized.");
         say(m_error);
         return fail(m_error);
     }
@@ -716,7 +718,7 @@ bool Engine::deliver(const QString &text, const QString &language) {
     item.pack = m_loadedPack;
     item = m_store->addHistory(item, nullptr);
     m_last = item;
-    m_hasLast = true;
+    m_hasLast = !item.id.isEmpty();
     if (!text.isEmpty()) {
         QStringList arguments;
         if (m_store->settings().autoPaste)
@@ -726,7 +728,8 @@ bool Engine::deliver(const QString &text, const QString &language) {
         QProcess paste;
         paste.start("omarchy-clipboard-paste-text", arguments);
         if (!paste.waitForFinished(5000) || paste.exitStatus() != QProcess::NormalExit || paste.exitCode() != 0) {
-            m_error = "Clipboard delivery failed. Recover your dictation from History.";
+            m_error = m_hasLast ? "Clipboard delivery failed. Recover your dictation from History."
+                                : "Clipboard delivery failed. History is off.";
             say(m_error);
             publish();
             return false;
@@ -783,6 +786,8 @@ void Engine::refreshHistory() {
 void Engine::rememberLast() {
     m_last = {};
     m_hasLast = false;
+    if (!m_store->settings().historyEnabled)
+        return;
     for (int offset = 0; offset < m_store->historyCount(); offset += 50) {
         for (const HistoryItem &item : m_store->history(50, offset)) {
             if (!item.failed && !item.text.isEmpty()) {
@@ -819,7 +824,7 @@ QJsonObject Engine::statusJson() const {
         {"language", settings.language},
         {"activeLanguage", m_activeLanguage},
         {"microphone", settings.microphone.isEmpty() ? QString("default") : settings.microphone},
-        {"partial", m_recording ? indicatorText() : QString()},
+        {"partial", m_recording && settings.historyEnabled ? indicatorText() : QString()},
         {"download", m_download},
         {"error", m_error},
         {"booting", m_booting},

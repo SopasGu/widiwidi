@@ -36,6 +36,7 @@ Item {
   property string busyId: ""
   property bool openRefreshDone: false
 
+  property bool historyEnabled: false
   property bool autoPaste: false
   property bool sounds: false
   property bool indicator: false
@@ -66,6 +67,7 @@ Item {
       root.row("toggle", "󰐥", strings.t("launch"), "", { toggle: true, key: "launchAtLogin", checked: launch }),
       root.row("toggle", "󰤄", strings.t("keepAwake"), "", { toggle: true, key: "keepMicrophoneReady", checked: keepAwake }),
       root.row("vocabulary", "󰛔", strings.t("vocabulary"), Commons.I18n.formatNumber(replacements.length), { drill: true }),
+      root.row("toggle", "󰋚", strings.t("saveHistory"), "", { toggle: true, key: "historyEnabled", checked: historyEnabled }),
       root.row("history", "󰋚", strings.t("history"), "", { drill: true }),
       root.row("settings", "\u{F04D3}", strings.t("allSettings"), "", { drill: true })
     ]
@@ -191,6 +193,7 @@ Item {
 
   function applyFlags(object) {
     settingsLoaded = true
+    historyEnabled = !!object.historyEnabled
     autoPaste = !!object.autoPasteEnabled
     sounds = !!object.enableSoundEffects
     indicator = !!object.showRecordingIndicator
@@ -345,7 +348,8 @@ Item {
 
   function toggleKey(key) {
     if (!key || busyKey) return
-    var current = key === "autoPasteEnabled" ? autoPaste
+    var current = key === "historyEnabled" ? historyEnabled
+      : key === "autoPasteEnabled" ? autoPaste
       : key === "enableSoundEffects" ? sounds
       : key === "showRecordingIndicator" ? indicator
       : key === "launchAtLogin" ? launch

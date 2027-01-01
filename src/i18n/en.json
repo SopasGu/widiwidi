@@ -50,5 +50,7 @@
   "Vocabulary": "Vocabulary",
   "Vocabulary page": "Vocabulary page",
   "Volume": "Volume",
-  "Zero keeps history until you delete it.": "Zero keeps history until you delete it."
+  "Save dictation history": "Save dictation history",
+  "New dictations and retry audio are never saved while off. Existing entries keep their expiry dates.": "New dictations and retry audio are never saved while off. Existing entries keep their expiry dates.",
+  "Retention in seconds. The default is 48 hours (172800). Zero keeps history until you delete it.": "Retention in seconds. The default is 48 hours (172800). Zero keeps history until you delete it."
 }

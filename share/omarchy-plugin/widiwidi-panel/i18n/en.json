@@ -26,5 +26,6 @@
   "notInstalled": "Not downloaded",
   "removeHint": "Delete removes a replacement",
   "remove": "Remove",
-  "failedTake": "Failed"
+  "failedTake": "Failed",
+  "saveHistory": "Save history"
 }

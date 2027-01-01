@@ -16,8 +16,6 @@
 
 namespace {
 
-constexpr qint64 kDefaultRetention = 2592000;
-
 QVector<Replacement> defaultReplacements() {
     // Names this desktop's recognizer commonly splits or lowercases. These are
     // applied to the finished text. They are not acoustic hints.
@@ -166,8 +164,8 @@ void Store::load() {
             m_settings.soundVolume = object.value("soundEffectVolume").toDouble(0.7);
         if (object.contains("showRecordingIndicator"))
             m_settings.showIndicator = object.value("showRecordingIndicator").toBool(true);
-        if (object.contains("recordingPreservationPeriod"))
-            m_settings.retentionSeconds = qint64(object.value("recordingPreservationPeriod").toDouble(kDefaultRetention));
+        m_settings.historyEnabled = object.value("historyEnabled").toBool(true);
+        m_settings.retentionSeconds = object.value("recordingPreservationPeriod").toInteger(m_settings.retentionSeconds);
         if (object.contains("replacements"))
             m_settings.replacements = readReplacements(object.value("replacements").toArray());
     } else {
@@ -205,18 +203,7 @@ bool Store::writeAtomic(const QString &path, const QJsonDocument &document) cons
 }
 
 bool Store::saveSettings() const {
-    QJsonObject object{
-        {"language", m_settings.language},
-        {"microphone", m_settings.microphone},
-        {"keepMicrophoneReady", m_settings.keepMicrophoneReady},
-        {"autoPasteEnabled", m_settings.autoPaste},
-        {"enableSoundEffects", m_settings.soundEffects},
-        {"soundEffectVolume", m_settings.soundVolume},
-        {"showRecordingIndicator", m_settings.showIndicator},
-        {"recordingPreservationPeriod", double(m_settings.retentionSeconds)},
-        {"replacements", replacementsJson(m_settings.replacements)},
-    };
-    return writeAtomic(m_configDir + "/settings.json", QJsonDocument(object));
+    return writeAtomic(m_configDir + "/settings.json", QJsonDocument(settingsJson()));
 }
 
 bool Store::saveHistory() const {
@@ -265,6 +252,8 @@ QString Store::setBool(const QString &key, bool value) {
     const Settings previous = m_settings;
     if (key == "keepMicrophoneReady")
         m_settings.keepMicrophoneReady = value;
+    else if (key == "historyEnabled")
+        m_settings.historyEnabled = value;
     else if (key == "autoPasteEnabled")
         m_settings.autoPaste = value;
     else if (key == "enableSoundEffects")
@@ -453,6 +442,8 @@ QString Store::clearHistory(bool confirm, int *wouldDelete) {
 }
 
 HistoryItem Store::addHistory(HistoryItem item, const QVector<float> *pcm) {
+    if (!m_settings.historyEnabled)
+        return {};
     if (item.id.isEmpty())
         item.id = QString::number(QDateTime::currentMSecsSinceEpoch());
     if (item.createdAtMs == 0)
@@ -502,6 +493,7 @@ QJsonObject Store::settingsJson() const {
         {"enableSoundEffects", m_settings.soundEffects},
         {"soundEffectVolume", m_settings.soundVolume},
         {"showRecordingIndicator", m_settings.showIndicator},
+        {"historyEnabled", m_settings.historyEnabled},
         {"recordingPreservationPeriod", double(m_settings.retentionSeconds)},
         {"replacements", replacementsJson(m_settings.replacements)},
     };

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "widiwidi.panel",
   "name": "Widiwidi",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "Widiwidi",
   "license": "MIT",
   "description": "Widiwidi dictation in the Omarchy bar.",

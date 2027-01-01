@@ -26,5 +26,6 @@
   "notInstalled": "Ikke hentet",
   "removeHint": "Delete fjerner en erstatning",
   "remove": "Fjern",
-  "failedTake": "Mislykkedes"
+  "failedTake": "Mislykkedes",
+  "saveHistory": "Gem historik"
 }

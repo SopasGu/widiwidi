@@ -199,7 +199,7 @@ ApplicationWindow {
                     }
                     Label {
                         objectName: "lastDictation"
-                        visible: backend.lastText.length > 0
+                        visible: backend.historyEnabled && backend.lastText.length > 0
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: theme.foreground
@@ -491,6 +491,20 @@ ApplicationWindow {
                         Layout.preferredHeight: 36
                         Layout.fillWidth: true
                     }
+                    CheckBox {
+                        objectName: "historyEnabled"
+                        text: qsTr("Save dictation history")
+                        checked: backend.historyEnabled
+                        leftPadding: 0
+                        onToggled: if (checked !== backend.historyEnabled) backend.setFlag("historyEnabled", checked)
+                    }
+                    Label {
+                        visible: !backend.historyEnabled
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: theme.foreground
+                        text: qsTr("New dictations and retry audio are never saved while off. Existing entries keep their expiry dates.")
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: 4
@@ -531,7 +545,7 @@ ApplicationWindow {
                         wrapMode: Text.WordWrap
                         color: theme.foreground
                         font.pixelSize: 13
-                        text: qsTr("Zero keeps history until you delete it.")
+                        text: qsTr("Retention in seconds. The default is 48 hours (172800). Zero keeps history until you delete it.")
                     }
                     Label {
                         objectName: "notice"
@@ -583,7 +597,7 @@ ApplicationWindow {
                                         }
                                     }
                                     AccentButton {
-                                        visible: modelData.failed
+                                        visible: modelData.failed && backend.historyEnabled
                                         text: qsTr("Retry")
                                         Layout.alignment: Qt.AlignVCenter
                                         onClicked: backend.retryHistory(modelData.id)

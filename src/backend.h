@@ -26,6 +26,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool needsConfirm READ needsConfirm NOTIFY noticeChanged)
     Q_PROPERTY(int wouldDelete READ wouldDelete NOTIFY noticeChanged)
     Q_PROPERTY(bool battery READ battery NOTIFY statusChanged)
+    Q_PROPERTY(bool historyEnabled READ historyEnabled NOTIFY settingsChanged)
     Q_PROPERTY(bool autoPaste READ autoPaste NOTIFY settingsChanged)
     Q_PROPERTY(bool soundEffects READ soundEffects NOTIFY settingsChanged)
     Q_PROPERTY(double soundVolume READ soundVolume NOTIFY settingsChanged)
@@ -57,6 +58,7 @@ public:
     bool needsConfirm() const { return m_needsConfirm; }
     int wouldDelete() const { return m_wouldDelete; }
     bool battery() const { return m_battery; }
+    bool historyEnabled() const { return m_historyEnabled; }
     bool autoPaste() const { return m_autoPaste; }
     bool soundEffects() const { return m_soundEffects; }
     double soundVolume() const { return m_soundVolume; }
@@ -104,6 +106,7 @@ private:
     bool m_connected = false;
     bool m_booting = false;
     bool m_battery = false;
+    bool m_historyEnabled = true;
     bool m_autoPaste = true;
     bool m_soundEffects = true;
     bool m_showIndicator = true;
@@ -112,7 +115,7 @@ private:
     bool m_needsConfirm = false;
     int m_wouldDelete = 0;
     double m_soundVolume = 0.7;
-    double m_retentionSeconds = 2592000;
+    double m_retentionSeconds = 48 * 60 * 60;
     QString m_settingsRevision;
     QString m_phase = "idle";
     QString m_language = "auto";

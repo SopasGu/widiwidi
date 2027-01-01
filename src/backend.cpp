@@ -20,6 +20,12 @@ Backend::Backend(QObject *parent) : QObject(parent) {
         if (!file.open(QIODevice::ReadOnly))
             return;
         const auto status = QJsonDocument::fromJson(file.readAll()).object();
+        const auto last = status.value("last").toObject().value("text").toString();
+        if (last != m_lastText) {
+            m_lastText = last;
+            emit statusChanged();
+            enqueue({{"command", "history.list"}, {"limit", 50}, {"background", true}});
+        }
         const auto revision = status.value("settingsRevision").toString();
         if (revision.isEmpty() || revision == m_settingsRevision)
             return;
@@ -210,6 +216,8 @@ void Backend::apply(const QJsonObject &request, const QJsonObject &response) {
     if (command == "general.show" || command == "general.set" || command == "audio.set") {
         if (response.contains("replacements"))
             m_replacements = response.value("replacements").toArray().toVariantList();
+        if (response.contains("historyEnabled"))
+            m_historyEnabled = response.value("historyEnabled").toBool();
         if (response.contains("autoPasteEnabled"))
             m_autoPaste = response.value("autoPasteEnabled").toBool();
         if (response.contains("enableSoundEffects"))

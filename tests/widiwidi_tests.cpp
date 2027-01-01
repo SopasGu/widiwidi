@@ -1,3 +1,4 @@
+#include <QDateTime>
 #include <QDir>
 #include <QScopeGuard>
 #include <QFile>
@@ -189,6 +190,39 @@ private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
     void unicodeWords() {
         QCOMPARE(Store::apply("привет приветик", {{"привет", "hello"}}, nullptr), QString("hello приветик"));
+    }
+
+    void historyPrivacy() {
+        QTemporaryDir config, data;
+        Store store(config.path(), data.path());
+        QVERIFY(store.settings().historyEnabled);
+        QCOMPARE(store.settings().retentionSeconds, 172800);
+        HistoryItem item;
+        item.text = "saved";
+        item.id = "expired";
+        item.createdAtMs = QDateTime::currentMSecsSinceEpoch() - 172801000;
+        const QVector<float> pcm(1600, 0.5f);
+        store.addHistory(item, &pcm);
+        QCOMPARE(store.historyCount(), 0);
+        QVERIFY(!QFile::exists(data.path() + "/audio/" + item.id + ".wav"));
+        item.id = "recent";
+        item.createdAtMs += 60000;
+        store.addHistory(item, nullptr);
+        QVERIFY(store.setBool("historyEnabled", false).isEmpty());
+        Store reopened(config.path(), data.path());
+        QVERIFY(!reopened.settings().historyEnabled);
+        item.id = "private";
+        item.failed = true;
+        reopened.addHistory(item, &pcm);
+        QVERIFY(!QFile::exists(data.path() + "/audio/" + item.id + ".wav"));
+        QCOMPARE(reopened.historyCount(), 1);
+        QCOMPARE(reopened.history(1, 0).first().id, QString("recent"));
+        QVERIFY(dispatch(reopened, nullptr, {{"command", "read"}})["text"].toString().isEmpty());
+        QVERIFY(reopened.setRetention(0, false, nullptr).isEmpty());
+        QVERIFY(reopened.setBool("historyEnabled", true).isEmpty());
+        Store unlimited(config.path(), data.path());
+        QCOMPARE(unlimited.settings().retentionSeconds, 0);
+        QVERIFY(unlimited.settings().historyEnabled);
     }
 
     void historyRefreshesStatus() {
@@ -633,6 +667,11 @@ private slots:
             return QJsonDocument::fromJson(process.readAllStandardOutput()).object();
         };
         QVERIFY(cli({"audio", "show"})["launchAtLogin"].toBool());
+        QVERIFY(backend.historyEnabled());
+        QVERIFY(cli({"general", "set", "historyEnabled", "false"})["ok"].toBool());
+        QTRY_VERIFY(!backend.historyEnabled());
+        QVERIFY(cli({"general", "set", "historyEnabled", "true"})["ok"].toBool());
+        QTRY_VERIFY(backend.historyEnabled());
         const QString harness = qEnvironmentVariable("WIDIWIDI_TEST_PANEL");
         if (!harness.isEmpty()) {
             panel.setProcessChannelMode(QProcess::MergedChannels);
@@ -651,6 +690,7 @@ private slots:
             QTRY_VERIFY_WITH_TIMEOUT(panel.state() == QProcess::NotRunning, 8000);
             const QByteArray output = panel.readAll();
             QVERIFY2(output.contains("PANEL_SYNCED"), output.constData());
+            QTRY_VERIFY(!backend.historyEnabled());
         }
         QTRY_VERIFY(paste->property("checked").toBool());
         QVERIFY(cli({"general", "set", "launchAtLogin", "false"})["ok"].toBool());

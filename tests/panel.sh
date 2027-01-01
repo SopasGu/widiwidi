@@ -51,7 +51,8 @@ ShellRoot {
           let p = child.item
           if (!p || !p.settingsLoaded || !p.launch || !p.languages.length) continue
           let paste = p.homeRows.find(row => row.key === "autoPasteEnabled")
-          if (step === 0 && paste.checked) {
+          let history = p.homeRows.find(row => row.key === "historyEnabled")
+          if (step === 0 && paste.checked && history.checked) {
             console.log("PANEL_READY")
             step++
           } else if (step === 1 && !paste.checked) {
@@ -59,6 +60,10 @@ ShellRoot {
             p.activate()
             step++
           } else if (step === 2 && paste.checked && !p.busyKey) {
+            p.point(p.homeRows.indexOf(history))
+            p.activate()
+            step++
+          } else if (step === 3 && !history.checked && !p.busyKey) {
             console.log("PANEL_SYNCED")
             Qt.quit()
           }

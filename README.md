@@ -11,6 +11,7 @@ Put your cursor where you’d normally type. Hold **Right Alt**, say what’s on
 For a longer thought, press **Alt+Space** once to start and again to finish. You can close the settings window and keep dictating.
 
 - **Your voice stays on your computer.** TinyASR runs on your CPU. Widiwidi never sends audio or transcripts to a speech service.
+- **You control your history.** New installs keep dictations for 48 hours. Turn history off to skip saving transcripts and retry audio.
 - **Works offline.** Download your language pack once and dictate without an internet connection.
 - **Free and open source.** No account, subscription, API key, or dedicated GPU required.
 - **Built for Omarchy.** Use the dictation shortcuts you already have. Add the bar icon if you want quick access to settings and recent text.
@@ -19,7 +20,7 @@ For a longer thought, press **Alt+Space** once to start and again to finish. You
 
 ## Install the beta
 
-On an up-to-date **x86-64 Omarchy** desktop, download the [v0.2.1 Arch package](https://github.com/SopasGu/widiwidi/releases/download/v0.2.1/widiwidi-0.2.1-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/SopasGu/widiwidi/releases/download/v0.2.1/SHA256SUMS) into the same folder.
+On an up-to-date **x86-64 Omarchy** desktop, download the [v0.2.2 Arch package](https://github.com/SopasGu/widiwidi/releases/download/v0.2.2/widiwidi-0.2.2-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/SopasGu/widiwidi/releases/download/v0.2.2/SHA256SUMS) into the same folder.
 
 The beta package is unsigned. Open a terminal in that folder and verify the download.
 
@@ -30,7 +31,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 Once the package reports `OK`, install it and select Widiwidi as your default dictation backend.
 
 ```bash
-sudo pacman -U ./widiwidi-0.2.1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./widiwidi-0.2.2-1-x86_64.pkg.tar.zst
 omarchy default dictation widiwidi
 ```
 
@@ -83,8 +84,8 @@ You can hide the panel with `omarchy plugin disable widiwidi.panel` and keep usi
 **Speech recognition happens entirely on your machine.** Widiwidi contacts Hugging Face to download models. The host can see which pack you request. Widiwidi verifies new downloads against [pinned SHA-256 hashes](models.sha256).
 
 - **Microphone** — By default, Widiwidi closes the microphone between recordings. Leave **Keep microphone ready** off to keep that behavior.
-- **Audio** — Successful dictations save only the text. If recognition fails, Widiwidi can keep a local WAV file so you can retry.
-- **History** — Widiwidi keeps plaintext transcripts and failed attempts for **30 days** by default. You can shorten that period or delete entries in **History**. Setting it to **0 keeps history indefinitely**. This beta has no history-off mode.
+- **History** — New installs keep plaintext transcripts and failed attempts for **48 hours**. If recognition fails, Widiwidi can save a WAV file locally for retry. Upgrades preserve your saved retention period.
+- **History off** — Uncheck **Save dictation history** in **History**, or turn off **Save history** in the panel. Widiwidi stops saving new transcripts, failed attempts and retry audio. The recording indicator still shows a live preview. The panel and `widiwidi read` stop showing the last dictation. Existing entries remain in History until they expire or you choose **Delete history**.
 - **Clipboard** — Widiwidi copies the final text to your clipboard and pastes into the focused window. Turning off auto-paste still copies the text. Clearing Widiwidi history leaves copies in other apps and clipboard managers untouched.
 
 <details>
@@ -98,10 +99,12 @@ You can hide the panel with `omarchy plugin disable widiwidi.panel` and keep usi
 | `~/.local/share/widiwidi/audio/` | Recordings saved for retry |
 | `$XDG_RUNTIME_DIR/widiwidi/` | Control socket, cue sounds, and `status.json` with the live preview and last transcript |
 
-The running service checks for expired entries every minute. To keep just one day of history, run
+The service checks for expired entries at startup and every minute while running. Retention is in seconds. **Zero keeps history indefinitely.** Use the separate switch to stop saving new dictations.
 
 ```bash
-widiwidi general set recordingPreservationPeriod 86400
+widiwidi general set historyEnabled false                # Stop saving
+widiwidi general set historyEnabled true                 # Resume saving
+widiwidi general set recordingPreservationPeriod 172800  # Keep 48 hours
 ```
 
 If shortening the period would delete entries, review the count before repeating with `--confirm`. To delete **all** saved dictations and retry audio, run `widiwidi history clear --confirm`.

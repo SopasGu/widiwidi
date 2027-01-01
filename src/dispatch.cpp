@@ -83,13 +83,15 @@ QJsonObject setGeneral(Store &store, Engine *engine, const QString &key, const Q
             engine->refreshHistory();
         return ok(store.settingsJson());
     }
-    if (key == "autoPasteEnabled" || key == "keepMicrophoneReady" || key == "enableSoundEffects" || key == "showRecordingIndicator") {
+    if (key == "historyEnabled" || key == "autoPasteEnabled" || key == "keepMicrophoneReady" || key == "enableSoundEffects" || key == "showRecordingIndicator") {
         bool enabled = false;
         if (!jsonBool(value, &enabled))
             return error(key + " expects true or false");
         const QString problem = store.setBool(key, enabled);
         if (!problem.isEmpty())
             return error(problem);
+        if (engine && key == "historyEnabled")
+            engine->refreshHistory();
         if (engine && key == "keepMicrophoneReady")
             engine->applyCapturePolicy();
         return ok(store.settingsJson());
@@ -154,6 +156,8 @@ QJsonObject handleCommand(Store &store, Engine *engine, const QJsonObject &reque
             const QJsonObject last = engine->statusJson().value("last").toObject();
             return last.isEmpty() ? ok(QJsonObject{{"text", ""}}) : ok(last);
         }
+        if (!store.settings().historyEnabled)
+            return ok(QJsonObject{{"text", ""}});
         const QVector<HistoryItem> items = store.history(1, 0);
         if (items.isEmpty())
             return ok(QJsonObject{{"text", ""}});
@@ -231,6 +235,8 @@ QJsonObject handleCommand(Store &store, Engine *engine, const QJsonObject &reque
         return ok(store.historyJson(50, 0));
     }
     if (command == "history.retry") {
+        if (!store.settings().historyEnabled)
+            return error("Enable history to save a retry");
         if (!engine)
             return error("The dictation service is not running");
         const HistoryItem item = store.historyItem(request.value("id").toString());

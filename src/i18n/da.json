@@ -50,5 +50,7 @@
   "Vocabulary": "Ordforråd",
   "Vocabulary page": "Ordforrådsside",
   "Volume": "Lydstyrke",
-  "Zero keeps history until you delete it.": "Nul beholder historikken, indtil du sletter den."
+  "Save dictation history": "Gem dikteringshistorik",
+  "New dictations and retry audio are never saved while off. Existing entries keep their expiry dates.": "Nye dikteringer og lyd til nye forsøg gemmes ikke, når historik er slået fra. Eksisterende poster beholder deres udløbsdatoer.",
+  "Retention in seconds. The default is 48 hours (172800). Zero keeps history until you delete it.": "Opbevaring i sekunder. Standarden er 48 timer (172800). Nul bevarer historikken, indtil du sletter den."
 }

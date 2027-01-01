@@ -30,7 +30,8 @@ struct Settings {
     bool soundEffects = true;
     double soundVolume = 0.7;
     bool showIndicator = true;
-    qint64 retentionSeconds = 2592000;
+    bool historyEnabled = true;
+    qint64 retentionSeconds = 48 * 60 * 60;
     QVector<Replacement> replacements;
 };
 
