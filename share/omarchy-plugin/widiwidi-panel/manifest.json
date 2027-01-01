@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "id": "widiwidi.panel",
   "name": "Widiwidi",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Widiwidi",
   "license": "MIT",
-  "description": "Widiwidi dictation status in the Omarchy bar.",
+  "description": "Widiwidi dictation in the Omarchy bar.",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Widiwidi",
-    "description": "Shows whether Widiwidi is recording, the last line, the language, and the microphone.",
+    "description": "A bar icon for Widiwidi. Open it for the last dictation and settings.",
     "category": "Status",
     "allowMultiple": false,
     "defaultSection": "tray"

@@ -11,33 +11,56 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
+  // The transcript stays in the panel. The bar is the talking-hand mark, lit while recording.
   property bool followFile: true
   property string phase: "idle"
   property string lastLine: ""
+  property string partial: ""
   property string languageName: "auto"
   property string microphoneName: "default"
-  property bool popupOpen: false
+  property string downloadName: ""
+  property string statusError: ""
+  property bool opened: false
+  property bool popoutSwitchClosing: false
 
   readonly property string statusPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/widiwidi/status.json"
-  readonly property string barLabel: {
-    if (phase === "recording") return strings.t("phase.recording")
-    var line = lastLine || ""
-    if (line.length > 28) line = line.slice(0, 27) + "…"
-    return line.length ? line : strings.t("phase.idle")
+
+  function open() { opened = true }
+  function close() { opened = false }
+  function toggle() { opened = !opened }
+
+  function closeForPopoutSwitch() {
+    popoutSwitchClosing = true
+    close()
+    Qt.callLater(function() { root.popoutSwitchClosing = false })
   }
 
-  function close() { popupOpen = false }
+  function switchPanel(direction) {
+    if (bar && typeof bar.switchPanelFrom === "function") return bar.switchPanelFrom(root, direction)
+    return false
+  }
 
   function applyStatus(text) {
     if (!followFile || !text) return
-    try {
-      var object = JSON.parse(text)
-      phase = String(object.phase || "idle")
-      var last = object.last || {}
-      lastLine = last.text ? String(last.text).slice(0, 200) : ""
-      languageName = String(object.language || "auto")
-      microphoneName = String(object.microphone || "default")
-    } catch (error) {}
+    var object = null
+    try { object = JSON.parse(text) } catch (error) { return }
+    if (!object) return
+    phase = String(object.phase || "idle")
+    var last = object.last || {}
+    lastLine = last.text ? String(last.text).slice(0, 2000) : ""
+    partial = object.partial ? String(object.partial).slice(0, 500) : ""
+    languageName = String(object.language || "auto")
+    microphoneName = object.microphone ? String(object.microphone) : "default"
+    downloadName = object.download ? String(object.download).slice(0, 80) : ""
+    statusError = object.error ? String(object.error).slice(0, 200) : ""
+  }
+
+  function inject() {
+    var target = panelLoader.item
+    if (!target) return
+    target.bar = root.bar
+    target.anchorItem = button
+    target.host = root
   }
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -62,64 +85,38 @@ BarWidget {
   }
   readonly property string watched: reader.text()
   onWatchedChanged: applyStatus(watched)
+  Component.onCompleted: {
+    reader.reload()
+    applyStatus(reader.text())
+    inject()
+  }
+  onBarChanged: inject()
 
-  WidgetButton {
-    id: button
-    anchors.fill: parent
-    bar: root.bar
-    text: (root.phase === "recording" ? "● " : "") + root.barLabel
-    tooltipText: strings.t("tooltip")
-    active: root.phase === "recording"
-    onPressed: function(mouseButton) {
-      if (mouseButton === Qt.LeftButton) root.popupOpen = !root.popupOpen
+  Loader {
+    id: panelLoader
+    active: true
+    source: Qt.resolvedUrl("Panel.qml")
+    visible: false
+    onLoaded: {
+      root.inject()
+      Qt.callLater(root.inject)
     }
   }
 
-  PopupCard {
-    id: popup
-    anchorItem: root
+  BarIconButton {
+    id: button
+    anchors.fill: parent
     bar: root.bar
-    owner: root
-    open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(280))
-    contentHeight: popup.fittedContentHeight(column.implicitHeight)
-
-    Column {
-      id: column
-      width: parent.width
-      spacing: Style.space(4)
-
-      PlainText {
-        width: parent.width
-        font.bold: true
-        wrapMode: Text.NoWrap
-        elide: Text.ElideRight
-        text: root.phase === "recording" ? strings.t("phase.recording") : strings.t("phase.idle")
+    tooltipText: strings.t("tooltip")
+    active: root.phase === "recording"
+    iconComponent: Component {
+      HandIcon {
+        iconSize: button.iconSize
+        color: button.active && button.useActiveColor ? button.activeColor : button.foreground
       }
-      PlainText {
-        width: parent.width
-        visible: text.length > 0
-        text: root.lastLine
-      }
-      PlainText {
-        width: parent.width
-        wrapMode: Text.NoWrap
-        elide: Text.ElideRight
-        text: strings.t("language").arg(root.languageName)
-      }
-      PlainText {
-        width: parent.width
-        wrapMode: Text.NoWrap
-        elide: Text.ElideRight
-        text: strings.t("microphone").arg(root.microphoneName)
-      }
-      Button {
-        text: strings.t("settings")
-        onClicked: {
-          root.close()
-          if (root.bar) root.bar.run("widiwidi settings")
-        }
-      }
+    }
+    onPressed: function(mouseButton) {
+      if (mouseButton === Qt.LeftButton) root.toggle()
     }
   }
 }
