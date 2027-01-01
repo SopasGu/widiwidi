@@ -186,6 +186,37 @@ class WidiwidiTests : public QObject {
 
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+    void unicodeWords() {
+        QCOMPARE(Store::apply("привет приветик", {{"привет", "hello"}}, nullptr), QString("hello приветик"));
+    }
+
+    void historyRefreshesStatus() {
+        QTemporaryDir config, data, runtime;
+        qputenv("WIDIWIDI_RUNTIME", runtime.path().toUtf8());
+        Store store(config.path(), data.path());
+        QVERIFY(store.setRetention(0, true, nullptr).isEmpty());
+        HistoryItem item;
+        item.id = "older";
+        item.text = "first";
+        item.createdAtMs = 1;
+        store.addHistory(item, nullptr);
+        item.id = "newer";
+        item.text = "second";
+        store.addHistory(item, nullptr);
+        Engine engine(&store);
+        auto read = [&] { return dispatch(store, &engine, {{"command", "read"}}).value("text").toString(); };
+        QCOMPARE(read(), QString("second"));
+        QVERIFY(dispatch(store, &engine, {{"command", "history.delete"}, {"id", "newer"}, {"confirm", true}})["ok"].toBool());
+        QCOMPARE(read(), QString("first"));
+        QVERIFY(dispatch(store, &engine, {{"command", "general.set"}, {"key", "recordingPreservationPeriod"},
+                                         {"value", 60}, {"confirm", true}})["ok"].toBool());
+        QVERIFY(read().isEmpty());
+        QFile status(runtime.filePath("status.json"));
+        QVERIFY(status.open(QIODevice::ReadOnly));
+        QVERIFY(QJsonDocument::fromJson(status.readAll()).object()["last"].toObject().isEmpty());
+        qunsetenv("WIDIWIDI_RUNTIME");
+    }
+
 
     void replacementsAreTextOnlyAndIdempotent() {
         QTemporaryDir config, data;
@@ -519,10 +550,10 @@ private slots:
     }
 
     void engineLoadsTheEnglishPack() {
-        const QString models = "/tmp/widiwidi-models";
+        const QString models = qEnvironmentVariable("WIDIWIDI_TEST_MODELS", QDir::currentPath() + "/test-models");
         if (!QFileInfo::exists(models + "/en-ru-uk.tzf") || !QFileInfo::exists(models + "/tinylid.bin")
             || !QFileInfo::exists(models + "/silero_vad.onnx"))
-            QFAIL("English TinyASR pack is not in /tmp/widiwidi-models");
+            QFAIL("Run bin/test-models before running tests");
 
         QTemporaryDir config, data, runtime;
         QVERIFY(QDir(data.path()).mkpath("models"));

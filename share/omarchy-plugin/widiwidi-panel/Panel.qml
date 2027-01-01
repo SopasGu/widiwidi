@@ -21,7 +21,7 @@ Item {
   readonly property string fontFamily: bar && bar.fontFamily ? bar.fontFamily : Style.font.family
   readonly property color hoverFill: Style.hoverFillFor(foreground, Commons.Color.accent)
   readonly property color selectedFill: Style.selectedFillFor(foreground, Commons.Color.accent)
-  readonly property string bin: (Quickshell.env("HOME") || "") + "/.local/bin/widiwidi"
+  readonly property string bin: "widiwidi"
   readonly property string backGlyph: Commons.I18n.rightToLeft ? "󰅂" : "󰅁"
   readonly property string forwardGlyph: Commons.I18n.rightToLeft ? "󰅁" : "󰅂"
 

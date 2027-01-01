@@ -24,6 +24,7 @@ Button {
 
     // A highlighted Material button ignores Material.foreground.
     contentItem: Label {
+        textFormat: Text.PlainText
         text: control.text
         font: control.font
         color: control.highlighted ? theme.accentForeground : theme.foreground

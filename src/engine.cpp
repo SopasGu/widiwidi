@@ -8,6 +8,8 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QCryptographicHash>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -26,8 +28,23 @@
 
 namespace {
 
-constexpr const char *kCommit = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
-constexpr const char *kModelHost = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/";
+constexpr const char *kCommit = TINYASR_COMMIT;
+constexpr const char *kModelHost = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/" MODEL_COMMIT "/models/";
+
+bool verifiedDownload(const QString &path, const QString &name) {
+    QFile checksums(":/models.sha256");
+    QFile file(path);
+    if (!checksums.open(QIODevice::ReadOnly) || !file.open(QIODevice::ReadOnly))
+        return false;
+    while (!checksums.atEnd()) {
+        const QByteArray line = checksums.readLine().trimmed();
+        if (line.mid(64) != "  " + name.toUtf8())
+            continue;
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        return hash.addData(&file) && hash.result().toHex() == line.left(64);
+    }
+    return false;
+}
 
 double monotonicSeconds() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -168,6 +185,14 @@ QJsonObject Engine::englishPack(const QString &modelsDir) {
 Engine::Engine(Store *store, QObject *parent) : QObject(parent), m_store(store) {
     QDir().mkpath(paths::runtimeDir());
     rememberLast();
+    auto *expiry = new QTimer(this);
+    connect(expiry, &QTimer::timeout, this, [this] {
+        const int before = m_store->historyCount();
+        m_store->prune();
+        if (before != m_store->historyCount())
+            refreshHistory();
+    });
+    expiry->start(60000);
 }
 
 Engine::~Engine() {
@@ -225,8 +250,19 @@ bool Engine::ensureFile(const QString &finalName, const QString &gzName, const Q
     QDir().mkpath(m_store->modelsDir());
     const QString gzPath = finalPath + ".partial.gz";
     QProcess curl;
-    curl.start("curl", {"-L", "--fail", "--retry", "3", "-o", gzPath, QString(kModelHost) + gzName});
-    if (!curl.waitForFinished(600000) || curl.exitCode() != 0) {
+    // Keep status queries responsive. The service serializes mutations while
+    // this request is in flight, including during startup.
+    QEventLoop loop;
+    connect(&curl, &QProcess::finished, &loop, &QEventLoop::quit);
+    connect(&curl, &QProcess::errorOccurred, &loop, &QEventLoop::quit);
+    QTimer::singleShot(540000, &loop, &QEventLoop::quit);
+    curl.start("curl", {"-fsSL", "--retry", "3", "-o", gzPath, QString(kModelHost) + gzName});
+    if (curl.state() != QProcess::NotRunning)
+        loop.exec();
+    if (curl.state() != QProcess::NotRunning || curl.error() == QProcess::FailedToStart
+        || curl.exitStatus() != QProcess::NormalExit || curl.exitCode() != 0) {
+        curl.kill();
+        curl.waitForFinished(1000);
         *error = QString("Download failed for %1").arg(gzName);
         const QString detail = QString::fromUtf8(curl.readAllStandardError()).trimmed();
         if (!detail.isEmpty())
@@ -234,7 +270,23 @@ bool Engine::ensureFile(const QString &finalName, const QString &gzName, const Q
         QFile::remove(gzPath);
         return false;
     }
+    if (!verifiedDownload(gzPath, gzName)) {
+        QFile::remove(gzPath);
+        *error = QString("Checksum mismatch for %1").arg(gzName);
+        return false;
+    }
     return gunzipFile(gzPath, finalPath, error);
+}
+
+QString Engine::selectLanguage(const QString &language) {
+    if (m_recording)
+        return "Stop recording before changing language";
+    const QString problem = ensureLanguage(language);
+    if (!problem.isEmpty())
+        return problem;
+    const QString result = m_store->setLanguage(language);
+    publish();
+    return result;
 }
 
 QString Engine::ensureLanguage(const QString &language) {
@@ -259,16 +311,17 @@ QString Engine::ensureLanguage(const QString &language) {
 bool Engine::loadPack(const QString &id, QString *error) {
     if (m_models && m_loadedPack == id)
         return true;
-    unloadPack();
     char reason[512] = {};
     const QByteArray model = (m_store->modelsDir() + "/" + id + ".tzf").toUtf8();
     const QByteArray vad = (m_store->modelsDir() + "/silero_vad.onnx").toUtf8();
-    m_models = tinyasr_load_file(model.constData(), vad.constData(), reason, sizeof reason);
-    if (!m_models) {
+    auto *models = tinyasr_load_file(model.constData(), vad.constData(), reason, sizeof reason);
+    if (!models) {
         *error = QString("Could not load %1: %2").arg(id, QString::fromUtf8(reason));
         return false;
     }
     const int threads = std::max(1, std::min(4, int(std::thread::hardware_concurrency())));
+    unloadPack();
+    m_models = models;
     tinyasr_set_threads(m_models, uint32_t(threads));
     m_loadedPack = id;
     m_loadedLanguages.clear();
@@ -338,9 +391,9 @@ void Engine::applyCapturePolicy() {
         closeMic();
 }
 
-void Engine::openMic(const QString &device) {
-    if (m_recorder && m_openDevice == device && m_recorder->state() != QProcess::NotRunning)
-        return;
+bool Engine::openMic(const QString &device) {
+    if (m_recorder && m_openDevice == device && m_recorder->state() == QProcess::Running)
+        return true;
     closeMic();
     m_recorder = new QProcess(this);
     QStringList arguments{"--rate=16000", "--channels=1", "--format=float32le", "--raw", "--latency-msec=40"};
@@ -348,12 +401,38 @@ void Engine::openMic(const QString &device) {
         arguments << "--device=" + device;
     connect(m_recorder, &QProcess::readyReadStandardOutput, this, &Engine::onAudio);
     m_recorder->start("parecord", arguments);
+    if (!m_recorder->waitForStarted(2000)) {
+        recorderFailed();
+        return false;
+    }
     m_openDevice = device;
+    connect(m_recorder, &QProcess::finished, this, &Engine::recorderFailed);
+    connect(m_recorder, &QProcess::errorOccurred, this, &Engine::recorderFailed);
+    return true;
+}
+
+void Engine::recorderFailed() {
+    if (!m_recorder)
+        return;
+    const bool interrupted = m_recording;
+    m_recording = false;
+    closeMic();
+    endSession();
+    hideIndicator();
+    m_committed.clear();
+    m_partial.clear();
+    m_error = "Microphone unavailable. Check your input device and parecord.";
+    if (interrupted && !m_pcm.isEmpty())
+        failTake(m_error);
+    else
+        publish();
+    say(m_error);
 }
 
 void Engine::closeMic() {
     if (!m_recorder)
         return;
+    m_recorder->disconnect(this);
     m_recorder->kill();
     m_recorder->waitForFinished(1000);
     m_recorder->deleteLater();
@@ -377,7 +456,8 @@ void Engine::onAudio() {
     m_pcm += chunk;
     if (m_session)
         pushStream(chunk.constData(), chunk.size());
-    else if (m_store->settings().language == "auto" && m_pcm.size() >= 16000 && m_loadedPack == "en-ru-uk") {
+    else if (!m_detected && m_store->settings().language == "auto" && m_pcm.size() >= 16000 && m_loadedPack == "en-ru-uk") {
+        m_detected = true;
         const QString heard = detectLanguage(trimSilence(m_pcm));
         if (packForLanguage(heard) == "en-ru-uk")
             beginSession(modelLanguage(heard));
@@ -540,7 +620,15 @@ QJsonObject Engine::start(const QString &device) {
     if (m_recording)
         return statusJson();
     const QString microphone = device.isEmpty() ? m_store->settings().microphone : device;
-    openMic(microphone);
+    const QString language = m_store->settings().language;
+    if (language != "auto") {
+        const QString error = ensureLanguage(language);
+        if (!error.isEmpty())
+            return fail(error);
+    }
+    if (!openMic(microphone))
+        return fail(m_error);
+    m_detected = false;
     m_pcm.clear();
     m_committed.clear();
     m_partial.clear();
@@ -548,14 +636,8 @@ QJsonObject Engine::start(const QString &device) {
     m_error.clear();
     playCue(true);
     showIndicator();
-    const QString language = m_store->settings().language;
-    if (language != "auto") {
-        const QString error = ensureLanguage(language);
-        if (!error.isEmpty())
-            m_error = error;
-        else
-            beginSession(modelLanguage(language));
-    }
+    if (language != "auto")
+        beginSession(modelLanguage(language));
     publish();
     return statusJson();
 }
@@ -589,18 +671,21 @@ QJsonObject Engine::stop() {
         return fail(packError);
     }
     QString error;
-    const QString heard = secondPass(speech, language, &error);
+    const QString heard = secondPass(captured, language, &error);
     if (!error.isEmpty()) {
         m_pcm = captured;
         failTake(error);
         return fail(error);
     }
     if (heard.trimmed().isEmpty()) {
-        publish();
-        return QJsonObject{{"ok", true}, {"phase", "idle"}, {"text", ""}};
+        m_pcm = captured;
+        failTake("Speech detected but no words were recognized. Check History to retry.");
+        say(m_error);
+        return fail(m_error);
     }
     const QString text = Store::apply(heard, m_store->settings().replacements, nullptr);
-    deliver(text, language);
+    if (!deliver(text, language))
+        return fail(m_error);
     QJsonObject result = statusJson();
     result.insert("text", text);
     return result;
@@ -622,7 +707,7 @@ QJsonObject Engine::cancel() {
     return statusJson();
 }
 
-void Engine::deliver(const QString &text, const QString &language) {
+bool Engine::deliver(const QString &text, const QString &language) {
     HistoryItem item;
     item.text = text;
     item.language = language;
@@ -638,9 +723,15 @@ void Engine::deliver(const QString &text, const QString &language) {
             arguments << "--copy-only" << text;
         QProcess paste;
         paste.start("omarchy-clipboard-paste-text", arguments);
-        paste.waitForFinished(5000);
+        if (!paste.waitForFinished(5000) || paste.exitStatus() != QProcess::NormalExit || paste.exitCode() != 0) {
+            m_error = "Clipboard delivery failed. Recover your dictation from History.";
+            say(m_error);
+            publish();
+            return false;
+        }
     }
     publish();
+    return true;
 }
 
 void Engine::failTake(const QString &error) {
@@ -655,7 +746,7 @@ void Engine::failTake(const QString &error) {
     publish();
 }
 
-QJsonObject Engine::transcribeFile(const QString &path) {
+QJsonObject Engine::transcribeFile(const QString &path, const QString &languageOverride) {
     if (!m_ready)
         return fail(m_error.isEmpty() ? QString("Widiwidi is not ready") : m_error);
     if (m_recording)
@@ -667,25 +758,36 @@ QJsonObject Engine::transcribeFile(const QString &path) {
     const QVector<float> speech = trimSilence(pcm);
     if (speech.size() < 16000 / 5)
         return QJsonObject{{"ok", true}, {"text", ""}, {"language", m_store->settings().language}};
-    QString language = m_store->settings().language;
+    QString language = languageOverride.isEmpty() ? m_store->settings().language : languageOverride;
     if (language == "auto")
         language = detectLanguage(speech);
     const QString packError = ensureLanguage(language);
     if (!packError.isEmpty())
         return fail(packError);
-    const QString heard = secondPass(speech, language, &error);
+    const QString heard = secondPass(pcm, language, &error);
     if (!error.isEmpty())
         return fail(error);
+    if (heard.isEmpty())
+        return fail("Speech detected but no words were recognized");
     const QString text = Store::apply(heard, m_store->settings().replacements, nullptr);
     return QJsonObject{{"ok", true}, {"text", text}, {"language", m_activeLanguage}, {"pack", m_loadedPack}};
 }
 
+void Engine::refreshHistory() {
+    rememberLast();
+    publish();
+}
+
 void Engine::rememberLast() {
-    for (const HistoryItem &item : m_store->history(50, 0)) {
-        if (!item.failed && !item.text.isEmpty()) {
-            m_last = item;
-            m_hasLast = true;
-            return;
+    m_last = {};
+    m_hasLast = false;
+    for (int offset = 0; offset < m_store->historyCount(); offset += 50) {
+        for (const HistoryItem &item : m_store->history(50, offset)) {
+            if (!item.failed && !item.text.isEmpty()) {
+                m_last = item;
+                m_hasLast = true;
+                return;
+            }
         }
     }
 }

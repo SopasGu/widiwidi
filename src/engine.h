@@ -24,11 +24,14 @@ public:
     ~Engine() override;
 
     void boot();
+    bool downloading() const { return !m_download.isEmpty(); }
     QJsonObject statusJson() const;
     QJsonObject start(const QString &device);
     QJsonObject stop();
     QJsonObject cancel();
-    QJsonObject transcribeFile(const QString &path);
+    QJsonObject transcribeFile(const QString &path, const QString &languageOverride = {});
+    void refreshHistory();
+    QString selectLanguage(const QString &language);
     // Downloads the pack for an explicit language when it is not on disk yet.
     QString ensureLanguage(const QString &language);
     QJsonArray microphones() const;
@@ -49,8 +52,9 @@ private:
     void unloadPack();
     void freeLid();
     QString modelLanguage(const QString &requested) const;
-    void openMic(const QString &device);
+    bool openMic(const QString &device);
     void closeMic();
+    void recorderFailed();
     void onAudio();
     void beginSession(const QString &language);
     void endSession();
@@ -64,7 +68,7 @@ private:
     void showIndicator();
     void hideIndicator();
     void writeIndicator();
-    void deliver(const QString &text, const QString &language);
+    bool deliver(const QString &text, const QString &language);
     void failTake(const QString &error);
     void rememberLast();
     QJsonObject lastJson() const;
@@ -77,6 +81,7 @@ private:
     QString m_loadedPack;
     QStringList m_loadedLanguages;
     QString m_activeLanguage;
+    bool m_detected = false;
     bool m_ready = false;
     bool m_booting = false;
     bool m_recording = false;

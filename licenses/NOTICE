@@ -1,0 +1,10 @@
+Widiwidi uses TinyASR (including tinylid), distributed under Apache-2.0.
+Source: https://github.com/dkaraush/tinyasr
+Model downloads: https://huggingface.co/TelegramMessenger/TinyASR
+License: TinyASR-Apache-2.0.txt
+
+Voice activity detection uses Silero VAD, copyright 2020-present Silero Team.
+Source: https://github.com/snakers4/silero-vad
+License: Silero-VAD-MIT.txt
+
+The Omarchy app template attribution is in Widiwidi's MIT license.

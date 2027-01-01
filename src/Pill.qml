@@ -49,6 +49,7 @@ Window {
 
             Label {
                 id: captionText
+                textFormat: Text.PlainText
                 text: pill.caption
                 color: theme.foreground
                 font.pixelSize: 14

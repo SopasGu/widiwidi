@@ -88,6 +88,8 @@ QJsonObject setGeneral(Store &store, Engine *engine, const QString &key, const Q
         const QString problem = store.setRetention(qint64(value.toDouble()), confirm, &wouldDelete);
         if (!problem.isEmpty())
             return QJsonObject{{"ok", false}, {"error", problem}, {"needsConfirm", true}, {"wouldDelete", wouldDelete}};
+        if (engine)
+            engine->refreshHistory();
         return ok(store.settingsJson());
     }
     if (key == "keepMicrophoneReady" || key == "enableSoundEffects" || key == "showRecordingIndicator") {
@@ -174,14 +176,13 @@ QJsonObject dispatch(Store &store, Engine *engine, const QJsonObject &request) {
         return ok(QJsonObject{{"language", store.settings().language}, {"options", languageOptions(store.modelsDir())}});
     }
     if (command == "language.set") {
-        const QString language = request.value("language").toString();
-        const QString problem = store.setLanguage(language);
-        if (!problem.isEmpty())
-            return error(problem);
+        const QString language = request.value("language").toString().trimmed();
         if (engine) {
-            const QString download = engine->ensureLanguage(language);
-            if (!download.isEmpty())
-                return error(download);
+            const QString problem = engine->selectLanguage(language);
+            if (!problem.isEmpty())
+                return error(problem);
+        } else if (const QString problem = store.setLanguage(language); !problem.isEmpty()) {
+            return error(problem);
         }
         return ok(QJsonObject{{"language", store.settings().language}});
     }
@@ -230,13 +231,17 @@ QJsonObject dispatch(Store &store, Engine *engine, const QJsonObject &request) {
         const QString problem = store.deleteHistory(request.value("id").toString(), request.value("confirm").toBool());
         if (!problem.isEmpty())
             return QJsonObject{{"ok", false}, {"error", problem}, {"needsConfirm", !request.value("confirm").toBool()}};
+        if (engine)
+            engine->refreshHistory();
         return ok(store.historyJson(50, 0));
     }
     if (command == "history.clear") {
         int wouldDelete = 0;
         const QString problem = store.clearHistory(request.value("confirm").toBool(), &wouldDelete);
         if (!problem.isEmpty())
-            return QJsonObject{{"ok", false}, {"error", problem}, {"needsConfirm", true}, {"wouldDelete", wouldDelete}};
+            return QJsonObject{{"ok", false}, {"error", problem}, {"needsConfirm", !request.value("confirm").toBool()}, {"wouldDelete", wouldDelete}};
+        if (engine)
+            engine->refreshHistory();
         return ok(store.historyJson(50, 0));
     }
     if (command == "history.retry") {
@@ -250,15 +255,12 @@ QJsonObject dispatch(Store &store, Engine *engine, const QJsonObject &request) {
         const QVector<float> pcm = store.loadAudio(item.id);
         if (pcm.isEmpty())
             return error("That dictation has no audio to retry");
-        const QString previous = store.settings().language;
-        if (!item.language.isEmpty() && item.language != "auto")
-            store.setLanguage(item.language);
         const QString wav = store.dataDir() + "/audio/" + item.id + ".wav";
-        const QJsonObject transcribed = engine->transcribeFile(wav);
-        if (!previous.isEmpty())
-            store.setLanguage(previous);
+        const QJsonObject transcribed = engine->transcribeFile(wav, item.language);
         if (!transcribed.value("ok").toBool())
             return transcribed;
+        if (transcribed.value("text").toString().isEmpty())
+            return error("No speech recognized. Recording kept for retry.");
         const QString update = store.updateHistoryText(item.id, transcribed.value("text").toString(),
                                                         transcribed.value("language").toString(), transcribed.value("pack").toString());
         if (!update.isEmpty())
@@ -312,7 +314,7 @@ QJsonObject commandFromArguments(const QStringList &args, QString *error, bool *
     if (command == "transcribe") {
         if (!need(2))
             return {};
-        return QJsonObject{{"command", "transcribe"}, {"path", args[1]}};
+        return QJsonObject{{"command", "transcribe"}, {"path", QFileInfo(args[1]).absoluteFilePath()}};
     }
     if (command == "language" && args.size() >= 2 && args[1] == "show")
         return QJsonObject{{"command", "language.show"}};

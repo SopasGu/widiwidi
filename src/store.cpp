@@ -194,13 +194,14 @@ void Store::load() {
     prune();
 }
 
-void Store::writeAtomic(const QString &path, const QJsonDocument &document) const {
+bool Store::writeAtomic(const QString &path, const QJsonDocument &document) const {
     QSaveFile file(path);
     file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly))
-        return;
-    file.write(document.toJson(QJsonDocument::Indented));
-    file.commit();
+        return false;
+    const QByteArray bytes = document.toJson(QJsonDocument::Indented);
+    return file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
+           && file.write(bytes) == bytes.size() && file.commit();
 }
 
 bool Store::saveSettings() const {
@@ -215,8 +216,7 @@ bool Store::saveSettings() const {
         {"recordingPreservationPeriod", double(m_settings.retentionSeconds)},
         {"replacements", replacementsJson(m_settings.replacements)},
     };
-    writeAtomic(m_configDir + "/settings.json", QJsonDocument(object));
-    return QFile::exists(m_configDir + "/settings.json");
+    return writeAtomic(m_configDir + "/settings.json", QJsonDocument(object));
 }
 
 bool Store::saveHistory() const {
@@ -233,16 +233,19 @@ bool Store::saveHistory() const {
             {"hasAudio", item.hasAudio},
         });
     }
-    writeAtomic(m_dataDir + "/history.json", QJsonDocument(array));
-    return true;
+    return writeAtomic(m_dataDir + "/history.json", QJsonDocument(array));
 }
 
 QString Store::setLanguage(const QString &id) {
     const QString trimmed = id.trimmed();
     if (!knownLanguage(trimmed))
         return QString("Unknown language: %1").arg(trimmed);
+    const QString previous = m_settings.language;
     m_settings.language = trimmed.compare("auto", Qt::CaseInsensitive) == 0 ? QString("auto") : trimmed;
-    saveSettings();
+    if (!saveSettings()) {
+        m_settings.language = previous;
+        return "Could not save language settings";
+    }
     return {};
 }
 
@@ -348,7 +351,8 @@ QString Store::apply(const QString &text, const QVector<Replacement> &rules, QJs
     };
     QVector<Hit> hits;
     for (const Replacement &rule : ordered) {
-        const QRegularExpression expression("(?i)\\b" + QRegularExpression::escape(rule.from) + "\\b");
+        const QRegularExpression expression("(?i)\\b" + QRegularExpression::escape(rule.from) + "\\b",
+                                            QRegularExpression::UseUnicodePropertiesOption);
         if (!expression.isValid())
             continue;
         for (auto match = expression.globalMatch(text); match.hasNext();) {
@@ -414,9 +418,13 @@ QString Store::deleteHistory(const QString &id, bool confirm) {
     for (int i = 0; i < m_history.size(); ++i) {
         if (m_history[i].id != id)
             continue;
-        QFile::remove(audioPath(id));
-        m_history.removeAt(i);
-        saveHistory();
+        if (QFile::exists(audioPath(id)) && !QFile::remove(audioPath(id)))
+            return "Could not remove saved audio";
+        const HistoryItem removed = m_history.takeAt(i);
+        if (!saveHistory()) {
+            m_history.insert(i, removed);
+            return "Could not save history";
+        }
         return {};
     }
     return QString("No dictation %1").arg(id);
@@ -427,10 +435,16 @@ QString Store::clearHistory(bool confirm, int *wouldDelete) {
         *wouldDelete = m_history.size();
     if (!confirm)
         return "Refusing to delete history without --confirm";
-    for (const HistoryItem &item : m_history)
-        QFile::remove(audioPath(item.id));
+    for (const HistoryItem &item : m_history) {
+        if (QFile::exists(audioPath(item.id)) && !QFile::remove(audioPath(item.id)))
+            return "Could not remove saved audio";
+    }
+    const auto previous = m_history;
     m_history.clear();
-    saveHistory();
+    if (!saveHistory()) {
+        m_history = previous;
+        return "Could not save history";
+    }
     return {};
 }
 
@@ -465,6 +479,8 @@ QString Store::updateHistoryText(const QString &id, const QString &text, const Q
         item.pack = pack;
         item.failed = false;
         item.error.clear();
+        if (item.hasAudio && QFile::remove(audioPath(item.id)))
+            item.hasAudio = false;
         saveHistory();
         return {};
     }

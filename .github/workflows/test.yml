@@ -29,7 +29,7 @@ jobs:
         run: |
           pacman -S --noconfirm --needed base-devel cmake dbus curl \
             qt6-base qt6-declarative qt6-svg qt6-wayland \
-            layer-shell-qt zlib rust ffmpeg
+            layer-shell-qt zlib rust ffmpeg jq espeak-ng ttf-dejavu
 
       - name: Build TinyASR
         run: |
@@ -37,15 +37,7 @@ jobs:
           cargo build --release --features c-api --manifest-path third_party/tinyasr/Cargo.toml
 
       - name: Fetch the English speech pack
-        # engineLoadsTheEnglishPack reads these three files from this directory.
-        run: |
-          mkdir -p /tmp/widiwidi-models
-          base=https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models
-          cd /tmp/widiwidi-models
-          for name in en-ru-uk.tzf tinylid.bin silero_vad.onnx; do
-            curl -fsSL -o "$name.gz" "$base/$name.gz"
-            gzip -dc "$name.gz" > "$name"
-          done
+        run: bin/test-models
 
       - name: Set up a user and a locale like a desktop's
         # Root can read any file, so tests about unreadable ones need an ordinary user, with a second group for tests that change a file's group; and the container generates no locale.
@@ -62,3 +54,9 @@ jobs:
 
       - name: Test
         run: su tester -c 'LANG=en_US.UTF-8 dbus-run-session -- bin/test'
+
+      - name: Exercise the service and staged package
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build --prefix /usr
+          su tester -c 'WIDIWIDI_TEST_MODELS="$PWD/build/test-models" tests/service.sh stage/usr/bin/widiwidi'
+          grep -F 'readonly property string bin: "widiwidi"' stage/usr/share/widiwidi/omarchy-plugin/widiwidi-panel/Panel.qml

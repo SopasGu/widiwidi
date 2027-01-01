@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
-project(widiwidi LANGUAGES CXX)
+file(READ "share/omarchy-plugin/widiwidi-panel/manifest.json" manifest)
+string(JSON version GET "${manifest}" version)
+project(widiwidi VERSION ${version} LANGUAGES CXX)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  share/omarchy-plugin/widiwidi-panel/manifest.json TINYASR_COMMIT MODEL_COMMIT)
+file(STRINGS TINYASR_COMMIT tinyasr_commit LIMIT_COUNT 1)
+file(STRINGS MODEL_COMMIT model_commit LIMIT_COUNT 1)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +39,8 @@ target_link_libraries(widiwidi_core PUBLIC
   ${CMAKE_DL_LIBS}
   m
   z)
+target_compile_definitions(widiwidi_core PRIVATE
+  WIDIWIDI_VERSION="${PROJECT_VERSION}" TINYASR_COMMIT="${tinyasr_commit}" MODEL_COMMIT="${model_commit}")
 target_compile_options(widiwidi_core PUBLIC -Wall -Wextra)
 
 add_executable(widiwidi src/main.cpp src/resources.qrc)
@@ -53,6 +61,7 @@ include(GNUInstallDirs)
 install(TARGETS widiwidi RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/widiwidi.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES share/widiwidi.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+install(DIRECTORY licenses/ DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/widiwidi)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/widiwidi)
 install(PROGRAMS
   share/omarchy/omarchy-dictation-widiwidi

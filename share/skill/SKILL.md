@@ -22,7 +22,7 @@ Commands print one JSON object. A failed request has `"ok": false` and a non-zer
 - `widiwidi stop` — second pass, then paste or copy. The stored text is the second pass.
 - `widiwidi cancel` — discard the take. Nothing is pasted or stored.
 - `widiwidi record` — toggle.
-- `widiwidi read` — the latest successful dictation. It matches what was pasted.
+- `widiwidi read` — the latest successful dictation. It remains available if clipboard delivery fails.
 - `widiwidi transcribe FILE` — transcribe a wav. Does not paste.
 
 Omarchy owns Alt+Space (toggle) and Right Alt (hold). They call `omarchy-dictation`. Do not bind those keys. Select this backend with `omarchy default dictation widiwidi`.
@@ -39,7 +39,7 @@ widiwidi general set autoPasteEnabled false
 - `widiwidi language set auto` — tinylid picks the language, then that pack is used.
 - `widiwidi language set en` — an explicit id. A missing pack is downloaded then, and only that pack.
 
-The first run downloads the English pack (`en-ru-uk`), tinylid, and the bundled voice-activity model, and says so before the download. Other packs stay uninstalled until chosen. Recognition is CPU-only. One language per take.
+The first run downloads the English pack (`en-ru-uk`), tinylid, and the bundled voice-activity model, and says so before the download. Other packs download on selection or automatic detection. Recognition is CPU-only. One language per take.
 
 - `widiwidi audio show`
 - `widiwidi audio select default`
@@ -57,7 +57,7 @@ Replacements run on the finished text. TinyASR is not given these words as hints
 - `widiwidi vocab remove "oh marchy"`
 - `widiwidi vocab preview "oh marchy on hyprland"`
 
-Longer phrases win, each stretch of text is replaced once, and applying the rules again does not change the result.
+Longer phrases win, each stretch of text is replaced once in a single pass.
 
 ## History and service
 

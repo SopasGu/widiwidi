@@ -466,6 +466,7 @@ ApplicationWindow {
                                         objectName: "rule-" + modelData.from
                                         Layout.fillWidth: true
                                         color: theme.foreground
+                                        textFormat: Text.PlainText
                                         text: modelData.from + " → " + modelData.to
                                         elide: Text.ElideRight
                                     }
@@ -538,6 +539,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: theme.foreground
+                        textFormat: Text.PlainText
                         text: backend.notice === "The dictation service is not running" ? "" : backend.notice
                     }
                     Label {
@@ -569,6 +571,7 @@ ApplicationWindow {
                                         spacing: 2
                                         Label {
                                             color: theme.foreground
+                                            textFormat: Text.PlainText
                                             text: modelData.failed ? qsTr("Failed") : (modelData.text || "")
                                             wrapMode: Text.WordWrap
                                             Layout.fillWidth: true
@@ -645,12 +648,14 @@ ApplicationWindow {
                     spacing: 16
                     Label {
                         Layout.preferredWidth: 140
+                        textFormat: Text.PlainText
                         text: modelData.keys
                         color: theme.accent
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
                     }
                     Label {
+                        textFormat: Text.PlainText
                         text: modelData.action
                         color: theme.foreground
                     }

@@ -83,7 +83,7 @@ private:
     void load();
     bool saveSettings() const;
     bool saveHistory() const;
-    void writeAtomic(const QString &path, const QJsonDocument &document) const;
+    bool writeAtomic(const QString &path, const QJsonDocument &document) const;
     QString audioPath(const QString &id) const;
 
     QString m_configDir;

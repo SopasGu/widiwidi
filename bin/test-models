@@ -1,0 +1,17 @@
+#!/bin/bash
+# Fetch the pinned test fixtures, verifying each compressed file before use.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+dest=${WIDIWIDI_TEST_MODELS:-$root/build/test-models}
+mkdir -p "$dest"
+cd "$dest"
+base=https://huggingface.co/TelegramMessenger/TinyASR/resolve/$(cat "$root/MODEL_COMMIT")/models
+for name in en-ru-uk.tzf tinylid.bin silero_vad.onnx; do
+  checksum=$(grep -F "  $name.gz" "$root/models.sha256")
+  if [[ ! -f $name.gz ]] || ! sha256sum --status -c <<<"$checksum"; then
+    curl -fsSL --retry 3 -o "$name.gz" "$base/$name.gz"
+    sha256sum -c <<<"$checksum"
+  fi
+  gzip -dc "$name.gz" > "$name.tmp"
+  mv "$name.tmp" "$name"
+done

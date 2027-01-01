@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="models.sha256">../models.sha256</file>
         <file alias="Main.qml">Main.qml</file>
         <file alias="Pill.qml">Pill.qml</file>
         <file alias="AccentButton.qml">AccentButton.qml</file>

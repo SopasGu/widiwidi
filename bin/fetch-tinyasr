@@ -8,7 +8,10 @@ dest=$root/third_party/tinyasr
 if [[ -f $dest/include/tinyasr.h && $(git -C "$dest" rev-parse HEAD 2>/dev/null || true) == "$pin" ]]; then
   exit 0
 fi
-rm -rf "$dest"
+if [[ -e $dest || -L $dest ]]; then
+  echo "Move $dest aside before fetching the pinned revision. Existing files were left untouched." >&2
+  exit 1
+fi
 git clone --filter=blob:none --sparse https://github.com/dkaraush/tinyasr "$dest"
 git -C "$dest" sparse-checkout set --no-cone src include Cargo.toml LICENSE README.md
 git -C "$dest" checkout "$pin"

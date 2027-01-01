@@ -144,7 +144,7 @@ QJsonObject askService(const QJsonObject &request, bool *down) {
 int runService(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     app.setApplicationName("widiwidi");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(WIDIWIDI_VERSION);
 
     Store store(paths::configDir(), paths::dataDir());
     Engine engine(&store);
@@ -157,7 +157,7 @@ int runService(int argc, char **argv) {
     }
     QFile::setPermissions(paths::socketPath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 
-    bool busy = false;
+    bool busy = true;
     QObject::connect(&server, &QLocalServer::newConnection, &server, [&] {
         while (QLocalSocket *client = server.nextPendingConnection()) {
             auto buffer = std::make_shared<QByteArray>();
@@ -172,7 +172,7 @@ int runService(int argc, char **argv) {
                     buffer->remove(0, newline + 1);
                     const QString command = request.value("command").toString();
                     QJsonObject response;
-                    if (busy && mutatingCommand(command)) {
+                    if ((busy || engine.downloading()) && mutatingCommand(command)) {
                         response = QJsonObject{{"ok", false}, {"error", "Widiwidi is busy"}};
                     } else {
                         const bool mark = mutatingCommand(command);
@@ -198,14 +198,14 @@ int runService(int argc, char **argv) {
         }
     });
 
-    QTimer::singleShot(0, &engine, &Engine::boot);
+    QTimer::singleShot(0, &engine, [&] { engine.boot(); busy = false; });
     return app.exec();
 }
 
 int runCli(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     app.setApplicationName("widiwidi");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(WIDIWIDI_VERSION);
     QStringList args;
     for (int i = 1; i < argc; ++i)
         args << QString::fromLocal8Bit(argv[i]);
@@ -216,7 +216,7 @@ int runCli(int argc, char **argv) {
         return 0;
     }
     if (args.at(0) == "version" || args.at(0) == "--version" || args.at(0) == "-v") {
-        fprintf(stdout, "widiwidi 0.1.0\n");
+        fprintf(stdout, "widiwidi " WIDIWIDI_VERSION "\n");
         return 0;
     }
     if (args.at(0) == "skill" && args.value(1) == "install")
@@ -275,22 +275,23 @@ int runIndicator(int argc, char **argv) {
     }
     window->show();
 
-    QFile input;
-    if (!input.open(stdin, QIODevice::ReadOnly))
-        return 1;
+    // Read one available chunk. QFile::readAll on a pipe can wait for EOF.
     auto *notifier = new QSocketNotifier(STDIN_FILENO, QSocketNotifier::Read, &app);
-    auto *buffer = new QByteArray;
-    QObject::connect(notifier, &QSocketNotifier::activated, &app, [&, buffer] {
-        const QByteArray chunk = input.readAll();
-        if (chunk.isEmpty()) {
+    QByteArray buffer;
+    QObject::connect(notifier, &QSocketNotifier::activated, &app, [&] {
+        char chunk[4096];
+        const auto count = ::read(STDIN_FILENO, chunk, sizeof chunk);
+        if (count < 0 && errno == EINTR)
+            return;
+        if (count <= 0) {
             QCoreApplication::quit();
             return;
         }
-        *buffer += chunk;
+        buffer.append(chunk, count);
         int newline = -1;
-        while ((newline = buffer->indexOf('\n')) >= 0) {
-            indicator.applyLine(buffer->left(newline));
-            buffer->remove(0, newline + 1);
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+            indicator.applyLine(buffer.left(newline));
+            buffer.remove(0, newline + 1);
         }
     });
     return app.exec();
@@ -299,7 +300,7 @@ int runIndicator(int argc, char **argv) {
 int runGui(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("widiwidi");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(WIDIWIDI_VERSION);
     app.setDesktopFileName("widiwidi");
     app.setWindowIcon(QIcon::fromTheme("widiwidi", QIcon(":/widiwidi.svg")));
     QQuickStyle::setStyle("Material");

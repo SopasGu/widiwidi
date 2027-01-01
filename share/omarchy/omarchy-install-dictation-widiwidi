@@ -42,13 +42,15 @@ EOF
 
 plugin_src="$prefix/share/widiwidi/omarchy-plugin/widiwidi-panel"
 plugin_dst="$config_home/omarchy/plugins/widiwidi-panel"
-if [[ -d $plugin_src ]]; then
+if [[ -d $plugin_src && ! -e $config_home/omarchy/plugins/widiwidi.panel && ( ! -e $plugin_dst || -L $plugin_dst ) ]]; then
   mkdir -p "$config_home/omarchy/plugins"
-  ln -sfn "$plugin_src" "$plugin_dst"
+  ln -sfnT "$plugin_src" "$plugin_dst"
+  omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
 fi
 
 systemctl --user daemon-reload
-systemctl --user enable --now widiwidi.service
+systemctl --user enable widiwidi.service
+systemctl --user restart widiwidi.service
 
 ready=false
 for _ in $(seq 1 180); do
